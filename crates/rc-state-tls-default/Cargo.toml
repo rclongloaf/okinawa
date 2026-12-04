@@ -1,0 +1,15 @@
+[package]
+name = "okinawa-rc-state-tls-default"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Default observation and event relay channel for Okinawa"
+
+[dependencies]
+okinawa-rc-state = { workspace = true }
+okinawa-rc-state-tls-relay = { workspace = true }
+okinawa-rc-state-tls = { workspace = true }
+typed-tls = { workspace = true }

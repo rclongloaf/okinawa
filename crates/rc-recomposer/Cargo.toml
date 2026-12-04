@@ -1,0 +1,29 @@
+[package]
+name = "okinawa-rc-recomposer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Recomposition and scoped observation for Okinawa RcState"
+
+[dependencies]
+okinawa-rc-state = { workspace = true }
+okinawa-recomposer = { workspace = true }
+okinawa-rc-state-tls = { workspace = true }
+okinawa-rc-state-tls-relay = { workspace = true }
+okinawa-scope = { workspace = true }
+okinawa-scope-tls = { workspace = true }
+typed-tls = { workspace = true }
+
+[dev-dependencies]
+okinawa-lifecycle = { workspace = true }
+okinawa-lifecycle-tls = { workspace = true }
+okinawa-provider = { workspace = true }
+okinawa-rc-state-provider = { workspace = true }
+okinawa-rc-state-tls-relay-slotmap = { workspace = true }
+okinawa-rc-state-tls-default = { workspace = true }
+okinawa-slots = { workspace = true }
+okinawa-tracked-slots = { workspace = true }
+okinawa-tracked-slots-tls = { workspace = true }

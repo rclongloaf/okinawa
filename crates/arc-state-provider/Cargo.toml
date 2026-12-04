@@ -1,0 +1,18 @@
+[package]
+name = "okinawa-arc-state-provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Typed Okinawa provider bindings backed by observable ArcState"
+
+[dependencies]
+okinawa-provider = { workspace = true }
+okinawa-arc-state-tls = { workspace = true }
+okinawa-slots = { workspace = true }
+
+[dev-dependencies]
+typed-tls = { workspace = true }
+okinawa-arc-state = { workspace = true }

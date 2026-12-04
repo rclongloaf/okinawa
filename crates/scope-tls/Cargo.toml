@@ -1,0 +1,13 @@
+[package]
+name = "okinawa-scope-tls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Thread-local observation context for Okinawa scopes"
+
+[dependencies]
+okinawa-scope = { workspace = true }
+typed-tls = { workspace = true }

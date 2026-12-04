@@ -1,0 +1,22 @@
+[package]
+name = "composition-extension-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+members = ["macros", "widgets"]
+resolver = "3"
+
+[dependencies]
+renamed = { package = "okinawa-dsl", path = "../../.." }
+extension-macros = { path = "macros" }
+extension-widgets = { path = "widgets" }
+
+[dev-dependencies]
+okinawa-rc-recomposer = { path = "../../../../rc-recomposer" }
+okinawa-rc-state = { path = "../../../../rc-state" }
+okinawa-rc-state-tls = { path = "../../../../rc-state-tls" }
+okinawa-tracked-slots = { path = "../../../../tracked-slots" }
+okinawa-tracked-slots-tls = { path = "../../../../tracked-slots-tls" }
+typed-tls = "1.1.0"

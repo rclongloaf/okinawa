@@ -1,0 +1,20 @@
+[package]
+name = "okinawa-recomposer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "State-independent recomposition and lifecycle dispatch for Okinawa"
+
+[features]
+profiling = ["dep:tracing"]
+
+[dependencies]
+okinawa-graph = { workspace = true }
+okinawa-lifecycle = { workspace = true }
+okinawa-lifecycle-tls = { workspace = true }
+okinawa-scope = { workspace = true }
+okinawa-scope-tls = { workspace = true }
+tracing = { version = "0.1", optional = true, default-features = false, features = ["std"] }

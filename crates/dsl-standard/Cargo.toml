@@ -1,0 +1,23 @@
+[package]
+name = "okinawa-dsl-standard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Compiler configuration for the standard Okinawa DSL dialect"
+
+[dependencies]
+okinawa-node-dsl = { workspace = true, features = ["compiler"] }
+okinawa-provider-dsl = { workspace = true, features = ["compiler"] }
+okinawa-scope-dsl = { workspace = true, features = ["compiler"] }
+okinawa-slots-dsl = { workspace = true, features = ["compiler"] }
+otaru = { workspace = true, features = ["compiler"] }
+proc-macro-crate = "3"
+proc-macro2 = "1"
+syn = { version = "3", features = ["full"] }
+
+[dev-dependencies]
+otaru-engine = { workspace = true }
+quote = "1"

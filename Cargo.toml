@@ -1,0 +1,83 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/arc-state",
+    "crates/arc-state-provider",
+    "crates/arc-state-tls",
+    "crates/dsl",
+    "crates/dsl/macros",
+    "crates/dsl-standard",
+    "crates/examples",
+    "crates/graph",
+    "crates/lifecycle",
+    "crates/lifecycle-tls",
+    "crates/node",
+    "crates/node-dsl",
+    "crates/node-tls",
+    "crates/okinawa",
+    "crates/provider",
+    "crates/provider-dsl",
+    "crates/rc-recomposer",
+    "crates/rc-state",
+    "crates/rc-state-provider",
+    "crates/rc-state-tls",
+    "crates/rc-state-tls-default",
+    "crates/rc-state-tls-relay",
+    "crates/rc-state-tls-relay-slotmap",
+    "crates/recomposer",
+    "crates/scope",
+    "crates/scope-dsl",
+    "crates/scope-slots-tls",
+    "crates/scope-tls",
+    "crates/slots",
+    "crates/slots-dsl",
+    "crates/tracked-slots",
+    "crates/tracked-slots-tls",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/rclongloaf/okinawa"
+publish = ["crates-io"]
+
+[workspace.dependencies]
+okinawa-arc-state = { path = "crates/arc-state", version = "0.1.0" }
+okinawa-arc-state-provider = { path = "crates/arc-state-provider", version = "0.1.0" }
+okinawa-arc-state-tls = { path = "crates/arc-state-tls", version = "0.1.0" }
+okinawa-dsl = { path = "crates/dsl", version = "0.1.0" }
+okinawa-dsl-macros = { path = "crates/dsl/macros", version = "0.1.0" }
+okinawa-dsl-standard = { path = "crates/dsl-standard", version = "0.1.0" }
+okinawa-graph = { path = "crates/graph", version = "0.1.0" }
+okinawa-lifecycle = { path = "crates/lifecycle", version = "0.1.0" }
+okinawa-lifecycle-tls = { path = "crates/lifecycle-tls", version = "0.1.0" }
+okinawa-node = { path = "crates/node", version = "0.1.0" }
+okinawa-node-dsl = { path = "crates/node-dsl", version = "0.1.0" }
+okinawa-node-tls = { path = "crates/node-tls", version = "0.1.0" }
+okinawa-provider = { path = "crates/provider", version = "0.1.0" }
+okinawa-provider-dsl = { path = "crates/provider-dsl", version = "0.1.0" }
+okinawa-rc-recomposer = { path = "crates/rc-recomposer", version = "0.1.0" }
+okinawa-rc-state = { path = "crates/rc-state", version = "0.1.0" }
+okinawa-rc-state-provider = { path = "crates/rc-state-provider", version = "0.1.0" }
+okinawa-rc-state-tls = { path = "crates/rc-state-tls", version = "0.1.0" }
+okinawa-rc-state-tls-default = { path = "crates/rc-state-tls-default", version = "0.1.0" }
+okinawa-rc-state-tls-relay = { path = "crates/rc-state-tls-relay", version = "0.1.0" }
+okinawa-rc-state-tls-relay-slotmap = { path = "crates/rc-state-tls-relay-slotmap", version = "0.1.0" }
+okinawa-recomposer = { path = "crates/recomposer", version = "0.1.0" }
+okinawa-scope = { path = "crates/scope", version = "0.1.0" }
+okinawa-scope-dsl = { path = "crates/scope-dsl", version = "0.1.0" }
+okinawa-scope-slots-tls = { path = "crates/scope-slots-tls", version = "0.1.0" }
+okinawa-scope-tls = { path = "crates/scope-tls", version = "0.1.0" }
+okinawa-slots = { path = "crates/slots", version = "0.1.0" }
+okinawa-slots-dsl = { path = "crates/slots-dsl", version = "0.1.0" }
+okinawa-tracked-slots = { path = "crates/tracked-slots", version = "0.1.0" }
+okinawa-tracked-slots-tls = { path = "crates/tracked-slots-tls", version = "0.1.0" }
+otaru = { version = "0.2.0", default-features = false }
+otaru-context = "0.2.0"
+otaru-engine = "0.2.0"
+otaru-protocol = "0.2.0"
+rpds = "1.2.1"
+slotmap = "1"
+typed-tls = "1.1.0"

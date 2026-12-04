@@ -1,0 +1,24 @@
+[package]
+name = "okinawa-examples"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Runnable examples of declarative programming with Okinawa"
+default-run = "overview"
+
+[dependencies]
+okinawa-dsl = { workspace = true }
+okinawa-lifecycle = { workspace = true }
+okinawa-node-tls = { workspace = true }
+okinawa-provider = { workspace = true }
+okinawa-rc-recomposer = { workspace = true }
+okinawa-rc-state-tls-default = { workspace = true }
+okinawa-rc-state-tls-relay-slotmap = { workspace = true }
+okinawa-rc-state-tls = { workspace = true }
+okinawa-tracked-slots = { workspace = true }
+okinawa-tracked-slots-tls = { workspace = true }
+slotmap = { workspace = true }
+tokio = { version = "1", features = ["rt"] }

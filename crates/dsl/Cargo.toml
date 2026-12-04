@@ -1,0 +1,33 @@
+[package]
+name = "okinawa-dsl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Standard declarative composition macros for Okinawa"
+
+[features]
+profiling = ["dep:tracing", "okinawa-dsl-macros/profiling"]
+
+[dependencies]
+okinawa-dsl-macros = { workspace = true }
+otaru-protocol = { workspace = true }
+otaru-context = { workspace = true, features = ["support"] }
+okinawa-node-dsl = { workspace = true, features = ["support"] }
+okinawa-provider-dsl = { workspace = true, features = ["support"] }
+okinawa-scope-dsl = { workspace = true, features = ["support"] }
+okinawa-slots-dsl = { workspace = true, features = ["support"] }
+tracing = { version = "0.1", optional = true, default-features = false, features = ["std"] }
+
+[dev-dependencies]
+okinawa-rc-state-tls = { workspace = true }
+okinawa-provider = { workspace = true }
+okinawa-node-tls = { workspace = true }
+okinawa-lifecycle = { workspace = true }
+okinawa-rc-recomposer = { workspace = true }
+okinawa-tracked-slots = { workspace = true }
+okinawa-tracked-slots-tls = { workspace = true }
+typed-tls = { workspace = true }
+okinawa-rc-state = { workspace = true }

@@ -1,0 +1,15 @@
+[package]
+name = "extension-macros"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+proc-macro = true
+
+[dependencies]
+okinawa-dsl-standard = { path = "../../../../../dsl-standard" }
+okinawa-slots-dsl = { path = "../../../../../slots-dsl", features = ["compiler"] }
+otaru = { version = "0.2.0", default-features = false, features = ["compiler"] }
+quote = "1"
+syn = { version = "3", features = ["full"] }

@@ -1,0 +1,13 @@
+[package]
+name = "okinawa-arc-state-tls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Thread-local observation channels for shared Okinawa state"
+
+[dependencies]
+typed-tls = { workspace = true }
+okinawa-arc-state = { workspace = true }

@@ -1,0 +1,36 @@
+# Okinawa
+
+Okinawa is a general-purpose declarative Rust library. Describe how to produce a value or perform work, then recompose the parts affected by state changes. Use it for interfaces, scene trees, asynchronous work, or data processing.
+
+```sh
+cargo add okinawa
+```
+
+```rust
+use okinawa::prelude::*;
+
+#[composable]
+fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> u32 {
+    compose! { scope { count.get() * 2 } }
+}
+
+let count = ScopedRcState::<_, DefaultChannel>::new(20);
+let input = count.clone();
+let providers = ProviderMap::new();
+let slots = TrackedSlotGroup::new();
+
+ResultRecomposer::<DefaultChannel, _>::start_with_observation(
+    move || slots.enter(|session| doubled(input.clone(), &providers, session)),
+    |recomposer| {
+        assert_eq!(recomposer.recompose(), 40);
+        count.set(21);
+        assert_eq!(recomposer.recompose(), 42);
+    },
+);
+```
+
+The prelude brings in the composition macros, states and channels, recomposers, event relays, provider keys, node handles, slots, and lifecycle observers. Use an event relay to manage multiple recomposers with independent lifetimes. Enable the `profiling` feature for tracing spans around composition and scope execution.
+
+Requires Rust 1.95 or newer.
+
+[Full guide and examples](https://github.com/rclongloaf/okinawa#readme) · [API documentation](https://docs.rs/okinawa)

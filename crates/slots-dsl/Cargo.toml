@@ -1,0 +1,24 @@
+[package]
+name = "okinawa-slots-dsl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Memoization and slot-aware control flow for Okinawa DSL dialects"
+
+[features]
+compiler = ["dep:otaru-engine", "dep:proc-macro2", "dep:quote", "dep:syn", "otaru-context/compiler"]
+support = ["dep:otaru-protocol", "otaru-context/support", "dep:okinawa-slots", "dep:okinawa-lifecycle", "dep:okinawa-lifecycle-tls"]
+
+[dependencies]
+otaru-protocol = { workspace = true, optional = true }
+otaru-context = { workspace = true, optional = true }
+okinawa-slots = { workspace = true, optional = true }
+okinawa-lifecycle = { workspace = true, optional = true }
+okinawa-lifecycle-tls = { workspace = true, optional = true }
+otaru-engine = { workspace = true, optional = true }
+proc-macro2 = { version = "1", optional = true }
+quote = { version = "1", optional = true }
+syn = { version = "3", features = ["full"], optional = true }

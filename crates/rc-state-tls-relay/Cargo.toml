@@ -1,0 +1,14 @@
+[package]
+name = "okinawa-rc-state-tls-relay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Subscription interfaces for Okinawa state event relays"
+
+[dependencies]
+okinawa-rc-state = { workspace = true }
+okinawa-rc-state-tls = { workspace = true }
+typed-tls = { workspace = true }

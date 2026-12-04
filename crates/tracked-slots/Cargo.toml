@@ -1,0 +1,13 @@
+[package]
+name = "okinawa-tracked-slots"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Lifecycle-managed slot groups for Okinawa compositions"
+
+[dependencies]
+okinawa-lifecycle = { workspace = true }
+okinawa-slots = { workspace = true }

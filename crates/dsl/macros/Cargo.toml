@@ -1,0 +1,21 @@
+[package]
+name = "okinawa-dsl-macros"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Procedural macro entry points for the Okinawa DSL"
+
+[lib]
+proc-macro = true
+
+[features]
+profiling = []
+
+[dependencies]
+otaru-engine = { workspace = true }
+otaru-context = { workspace = true, features = ["compiler"] }
+okinawa-dsl-standard = { workspace = true }
+syn = "3"

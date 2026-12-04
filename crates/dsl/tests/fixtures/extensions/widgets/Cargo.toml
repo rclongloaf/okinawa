@@ -1,0 +1,9 @@
+[package]
+name = "extension-widgets"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+framework = { package = "okinawa-dsl", path = "../../../.." }
+extension-macros = { path = "../macros" }

@@ -1,0 +1,11 @@
+[package]
+name = "okinawa-arc-state"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Observable shared state for multithreaded Rust applications"
+
+[dependencies]

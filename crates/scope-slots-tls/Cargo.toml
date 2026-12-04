@@ -1,0 +1,21 @@
+[package]
+name = "okinawa-scope-slots-tls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Slot-backed recomposition scopes with thread-local observation"
+
+[dependencies]
+okinawa-scope = { workspace = true }
+okinawa-scope-tls = { workspace = true }
+okinawa-slots = { workspace = true }
+okinawa-tracked-slots = { workspace = true }
+okinawa-tracked-slots-tls = { workspace = true }
+
+[dev-dependencies]
+okinawa-lifecycle = { workspace = true }
+okinawa-lifecycle-tls = { workspace = true }
+okinawa-recomposer = { workspace = true }

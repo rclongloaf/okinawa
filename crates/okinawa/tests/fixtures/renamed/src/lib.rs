@@ -1,0 +1,65 @@
+#[cfg(test)]
+mod tests {
+    use framework::prelude::*;
+
+    #[composable]
+    fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, DefaultChannel> {
+        ::framework::compose! {
+            node_value { Some(count.get() * 2) }
+        }
+    }
+
+    #[composable]
+    fn collected(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
+        compose! { call doubled(count).collect() }
+    }
+
+    #[test]
+    fn the_prelude_runs_a_relay_and_collects_reactive_nodes() {
+        RcStateEventRelay::<DefaultChannel>::new().with_installed(|| {
+            let count = ScopedRcState::<_, DefaultChannel>::new(20);
+            let input = count.clone();
+            let providers = ProviderMap::new();
+            let slots = TrackedSlotGroup::new();
+            let (recomposer, result) =
+                ResultRecomposer::<DefaultChannel, _>::start_subscribed(move || {
+                    slots.enter(|session| collected(input.clone(), &providers, session))
+                });
+
+            assert_eq!(result, [40]);
+            count.set(21);
+            assert_eq!(recomposer.recompose(), [42]);
+        });
+    }
+
+    typed_tls!(Events: dyn RcStateListener);
+    impl RcStateChannel for Events {}
+
+    #[test]
+    fn the_prelude_supports_custom_channels_and_direct_observation() {
+        let count = ScopedRcState::<_, Events>::new(20);
+        let input = count.clone();
+        ResultRecomposer::<Events, _>::start_with_observation(
+            move || compose!(context {}, { input.get() * 2 }),
+            |recomposer| {
+                assert_eq!(recomposer.recompose(), 40);
+                count.set(21);
+                assert_eq!(recomposer.recompose(), 42);
+            },
+        );
+    }
+
+    #[cfg(feature = "legacy")]
+    #[legacy::composable(context(Empty))]
+    fn both_facades_can_embed_blocks() -> u32 {
+        let a = ::legacy::compose! { 20 };
+        let b = ::framework::compose! { 22 };
+        a + b
+    }
+
+    #[cfg(feature = "legacy")]
+    #[test]
+    fn both_absolute_macro_paths_use_the_same_dialect() {
+        assert_eq!(both_facades_can_embed_blocks(), 42);
+    }
+}

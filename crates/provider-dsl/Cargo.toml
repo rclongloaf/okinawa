@@ -1,0 +1,21 @@
+[package]
+name = "okinawa-provider-dsl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Memoized provider overrides for Okinawa DSL dialects"
+
+[features]
+compiler = ["dep:otaru-engine", "dep:quote", "dep:syn", "otaru-context/compiler"]
+support = ["otaru-context/support", "dep:otaru-protocol", "dep:okinawa-provider"]
+
+[dependencies]
+otaru-context = { workspace = true, optional = true }
+otaru-protocol = { workspace = true, optional = true }
+okinawa-provider = { workspace = true, optional = true }
+otaru-engine = { workspace = true, optional = true }
+quote = { version = "1", optional = true }
+syn = { version = "3", features = ["full"], optional = true }

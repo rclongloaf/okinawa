@@ -1,0 +1,16 @@
+[package]
+name = "okinawa-rc-state-tls-relay-slotmap"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Slot-map event relay for Okinawa state observations"
+
+[dependencies]
+okinawa-rc-state = { workspace = true }
+okinawa-rc-state-tls-relay = { workspace = true }
+okinawa-rc-state-tls = { workspace = true }
+slotmap = { workspace = true }
+typed-tls = { workspace = true }

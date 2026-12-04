@@ -1,0 +1,26 @@
+[package]
+name = "okinawa-node-dsl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Reactive node and child-emission syntax for Okinawa"
+
+[features]
+compiler = ["dep:otaru-engine", "okinawa-scope-dsl/compiler", "dep:proc-macro2", "dep:quote", "dep:syn", "otaru-context/compiler"]
+support = ["dep:otaru-protocol", "dep:okinawa-node-tls", "dep:okinawa-rc-state-tls", "dep:okinawa-scope-slots-tls", "dep:okinawa-slots"]
+
+[dependencies]
+otaru-context = { workspace = true, optional = true }
+otaru-engine = { workspace = true, optional = true }
+otaru-protocol = { workspace = true, optional = true }
+okinawa-node-tls = { workspace = true, optional = true }
+okinawa-rc-state-tls = { workspace = true, optional = true }
+okinawa-scope-dsl = { workspace = true, optional = true }
+okinawa-scope-slots-tls = { workspace = true, optional = true }
+okinawa-slots = { workspace = true, optional = true }
+proc-macro2 = { version = "1", optional = true }
+quote = { version = "1", optional = true }
+syn = { version = "3", features = ["full"], optional = true }

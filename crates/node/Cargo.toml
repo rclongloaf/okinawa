@@ -1,0 +1,12 @@
+[package]
+name = "okinawa-node"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Reactive output nodes and ordered child traversal"
+
+[dependencies]
+okinawa-rc-state = { workspace = true }

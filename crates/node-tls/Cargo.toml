@@ -1,0 +1,17 @@
+[package]
+name = "okinawa-node-tls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Reactive node trees with typed observation channels"
+
+[dependencies]
+okinawa-node = { workspace = true }
+okinawa-rc-state-tls = { workspace = true }
+
+[dev-dependencies]
+typed-tls = { workspace = true }
+okinawa-rc-state = { workspace = true }
