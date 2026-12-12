@@ -78,23 +78,32 @@ impl ProviderMap {
     where
         K: ProviderKey,
     {
-        self.entries
-            .get(&TypeId::of::<K>())
-            .unwrap_or_else(|| {
-                panic!(
-                    "okinawa_provider.provider.contract: missing provider key {}",
-                    std::any::type_name::<K>()
-                )
-            })
-            .as_any()
-            .downcast_ref::<K::Value>()
-            .unwrap_or_else(|| {
-                panic!(
-                    "okinawa_provider.provider.contract: value type mismatch for {}",
-                    std::any::type_name::<K>()
-                )
-            })
-            .clone()
+        self.try_binding::<K>().unwrap_or_else(|| {
+            panic!(
+                "okinawa_provider.provider.contract: missing provider key {}",
+                std::any::type_name::<K>()
+            )
+        })
+    }
+
+    /// Returns the binding when the provider key exists in this snapshot.
+    #[track_caller]
+    pub fn try_binding<K>(&self) -> Option<K::Value>
+    where
+        K: ProviderKey,
+    {
+        self.entries.get(&TypeId::of::<K>()).map(|value| {
+            value
+                .as_any()
+                .downcast_ref::<K::Value>()
+                .unwrap_or_else(|| {
+                    panic!(
+                        "okinawa_provider.provider.contract: value type mismatch for {}",
+                        std::any::type_name::<K>()
+                    )
+                })
+                .clone()
+        })
     }
 
     /// Returns whether both handles share the same immutable map allocation.
