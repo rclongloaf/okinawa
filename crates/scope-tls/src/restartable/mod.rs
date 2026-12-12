@@ -1,8 +1,8 @@
-use okinawa_scope::RecomposeScopeHolder;
+use okinawa_scope::RestartableScopeHolder;
 
-use crate::with_current_recompose_scope_listener;
+use crate::with_current_scope_listener;
 
-pub trait RecomposeScopeExt<I, O>
+pub trait RestartableScopeExt<I, O>
 where
     I: Clone + PartialEq + 'static,
     O: Clone + PartialEq + 'static,
@@ -11,14 +11,14 @@ where
     fn call(&self, input: I) -> O;
 }
 
-impl<I, O> RecomposeScopeExt<I, O> for RecomposeScopeHolder<I, O>
+impl<I, O> RestartableScopeExt<I, O> for RestartableScopeHolder<I, O>
 where
     I: Clone + PartialEq + 'static,
     O: Clone + PartialEq + 'static,
 {
     #[track_caller]
     fn call(&self, input: I) -> O {
-        with_current_recompose_scope_listener(|listener| self.call_with_listener(listener, input))
+        with_current_scope_listener(|listener| self.call_with_listener(listener, input))
     }
 }
 
@@ -33,7 +33,7 @@ mod tests {
 
     #[test]
     fn helper_requires_an_installed_listener() {
-        let scope = RecomposeScopeHolder::new(|(): ()| 1_u32);
+        let scope = RestartableScopeHolder::new(|(): ()| 1_u32);
 
         assert!(catch_unwind(AssertUnwindSafe(|| scope.call(()))).is_err());
     }

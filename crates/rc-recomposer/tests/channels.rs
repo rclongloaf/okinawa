@@ -5,8 +5,8 @@ use okinawa_rc_state_tls::{
     RcStateChannel,
     ScopedRcState,
 };
-use okinawa_scope::RecomposeScopeHolder;
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope::RestartableScopeHolder;
+use okinawa_scope_tls::RestartableScopeExt;
 use std::cell::Cell;
 use std::rc::Rc;
 use support::TestRecomposer as RcRecomposer;
@@ -33,10 +33,10 @@ fn domain_outputs_invalidate_data_and_presentation_consumers() {
     let observed_presentation = Rc::new(Cell::new(0));
     let state = data.clone();
     let observed = observed_data.clone();
-    let data_root = RecomposeScopeHolder::new(move |()| observed.set(state.get()));
+    let data_root = RestartableScopeHolder::new(move |()| observed.set(state.get()));
     let state = presentation.clone();
     let observed = observed_presentation.clone();
-    let presentation_root = RecomposeScopeHolder::new(move |()| observed.set(state.get()));
+    let presentation_root = RestartableScopeHolder::new(move |()| observed.set(state.get()));
 
     data_consumer.run_initial(|| data_root.call(()));
     presentation_consumer.run_initial(|| presentation_root.call(()));
@@ -45,7 +45,7 @@ fn domain_outputs_invalidate_data_and_presentation_consumers() {
         data_consumer.with_observation(|| {
             presentation_consumer.with_observation(|| {
                 let input = domain.clone();
-                let root = RecomposeScopeHolder::new(move |()| {
+                let root = RestartableScopeHolder::new(move |()| {
                     let value = input.get();
 
                     data.set(value * 10);

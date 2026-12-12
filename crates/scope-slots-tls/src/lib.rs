@@ -1,12 +1,12 @@
-//! Optional scope construction and remembered calls with lifecycle-tracked slots.
-//!
-//! The scope and slot primitives stay independent. This adapter adds no graph,
-//! listener storage or TLS key of its own.
+//! Scope construction and remembered calls with lifecycle-tracked slots.
 
 #![forbid(unsafe_code)]
 
-mod extensions;
-mod occurrence;
+mod cached;
+mod restartable;
 
-pub use extensions::RecomposeScopeSlotsExt;
-pub use occurrence::RecomposeScopeSlotGroupExt;
+pub use cached::CachedScopeSlotGroupExt;
+pub use restartable::{
+    RestartableScopeSlotGroupExt,
+    RestartableScopeSlotsExt,
+};

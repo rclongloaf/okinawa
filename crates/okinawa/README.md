@@ -13,7 +13,7 @@ use okinawa::prelude::*;
 
 #[context(Composable)]
 fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> u32 {
-    compose! { scope { count.get() * 2 } }
+    compose! { restartable { count.get() * 2 } }
 }
 
 let count = ScopedRcState::<_, DefaultChannel>::new(20);

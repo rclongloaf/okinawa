@@ -1,11 +1,11 @@
-use okinawa_scope::RecomposeScopeHolder;
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope::RestartableScopeHolder;
+use okinawa_scope_tls::RestartableScopeExt;
 use okinawa_slots::SlotGroupSession;
 
-use crate::RecomposeScopeSlotsExt;
+use crate::RestartableScopeSlotsExt;
 
 /// Remember-and-call operations on a parent slot session.
-pub trait RecomposeScopeSlotGroupExt {
+pub trait RestartableScopeSlotGroupExt {
     /// Remembers a scope at this position, reports its occurrence and returns its value.
     ///
     /// The calculation is retained only when the slot is first created. Later calls
@@ -14,8 +14,8 @@ pub trait RecomposeScopeSlotGroupExt {
     /// unchanged input can reuse the cached output. Both paths report an occurrence.
     ///
     /// Scope and lifecycle listeners must be installed in TLS. Lifecycle and cleanup
-    /// follow [`RecomposeScopeSlotsExt::new_with_slots`].
-    fn remember_called_recompose_scope<I, O>(
+    /// follow [`RestartableScopeSlotsExt::new_with_slots`].
+    fn remember_called_restartable_scope<I, O>(
         &mut self,
         input: I,
         calculation: impl FnMut(I, &mut SlotGroupSession) -> O + 'static,
@@ -24,13 +24,13 @@ pub trait RecomposeScopeSlotGroupExt {
         I: Clone + PartialEq + 'static,
         O: Clone + PartialEq + 'static;
 
-    /// Like [`Self::remember_called_recompose_scope`], but replaces the holder and
+    /// Like [`Self::remember_called_restartable_scope`], but replaces the holder and
     /// its slots when `keys` change according to [`SlotGroupSession::remember_keyed`].
     ///
     /// Equal keys retain the original calculation and captures. The old scope's
     /// lifecycle is retired by the external recomposer, not synchronously by this
     /// helper. Keys are recreation conditions, independently of `input`.
-    fn remember_called_recompose_scope_keyed<K, I, O>(
+    fn remember_called_restartable_scope_keyed<K, I, O>(
         &mut self,
         keys: K,
         input: I,
@@ -42,8 +42,8 @@ pub trait RecomposeScopeSlotGroupExt {
         O: Clone + PartialEq + 'static;
 }
 
-impl RecomposeScopeSlotGroupExt for SlotGroupSession {
-    fn remember_called_recompose_scope<I, O>(
+impl RestartableScopeSlotGroupExt for SlotGroupSession {
+    fn remember_called_restartable_scope<I, O>(
         &mut self,
         input: I,
         calculation: impl FnMut(I, &mut SlotGroupSession) -> O + 'static,
@@ -52,11 +52,11 @@ impl RecomposeScopeSlotGroupExt for SlotGroupSession {
         I: Clone + PartialEq + 'static,
         O: Clone + PartialEq + 'static,
     {
-        self.remember(|| RecomposeScopeHolder::new_with_slots(calculation))
+        self.remember(|| RestartableScopeHolder::new_with_slots(calculation))
             .call(input)
     }
 
-    fn remember_called_recompose_scope_keyed<K, I, O>(
+    fn remember_called_restartable_scope_keyed<K, I, O>(
         &mut self,
         keys: K,
         input: I,
@@ -67,7 +67,7 @@ impl RecomposeScopeSlotGroupExt for SlotGroupSession {
         I: Clone + PartialEq + 'static,
         O: Clone + PartialEq + 'static,
     {
-        self.remember_keyed(keys, || RecomposeScopeHolder::new_with_slots(calculation))
+        self.remember_keyed(keys, || RestartableScopeHolder::new_with_slots(calculation))
             .call(input)
     }
 }

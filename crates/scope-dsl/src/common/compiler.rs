@@ -9,11 +9,9 @@ use std::collections::HashSet;
 
 use otaru_engine::{
     CompileContext,
-    Engine,
     Fragment,
     Operation,
     ParseContext,
-    PluginId,
     PrefixPlugin,
     binding_name,
 };
@@ -36,22 +34,19 @@ use syn::{
     spanned::Spanned,
 };
 
-pub fn install(engine: &mut Engine, runtime: syn::Path) -> Result<PluginId> {
-    engine.register_prefix(Scope { runtime })
+pub(crate) struct ScopeBoundary {
+    pub(crate) runtime: syn::Path,
+    pub(crate) keyword: &'static str,
 }
 
-struct Scope {
-    runtime: syn::Path,
-}
-
-impl PrefixPlugin for Scope {
+impl PrefixPlugin for ScopeBoundary {
     type Parsed = Boundary;
 
     fn block_form(&self) -> bool {
         true
     }
     fn keyword(&self) -> &'static str {
-        "scope"
+        self.keyword
     }
 
     fn parse(
@@ -65,11 +60,12 @@ impl PrefixPlugin for Scope {
 
     fn lower(&self, operation: Boundary, cx: &mut CompileContext) -> Result<Expr> {
         let runtime = &self.runtime;
+        let runner = Ident::new(self.keyword, proc_macro2::Span::call_site());
         lower_boundary(
             operation,
             cx,
-            &parse_quote!(#runtime::__okinawa_scope_plugin),
-            &parse_quote!(#runtime::scope),
+            &parse_quote!(#runtime::__okinawa_scope_boundary),
+            &parse_quote!(#runtime::#runner),
             |cx, body| cx.block_plan(body),
         )
     }

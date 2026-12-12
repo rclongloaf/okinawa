@@ -6,14 +6,14 @@ use okinawa_recomposer::{
 };
 use okinawa_scope::{
     CacheValidity,
-    ErasedRecomposeScopeHolder,
-    RecomposeScopeEvent,
-    RecomposeScopeHolder,
-    RecomposeScopeKey,
-    RecomposeScopeListener,
+    RestartableScopeHolder,
+    ScopeEvent,
+    ScopeKey,
+    ScopeListener,
+    ScopeOccurrence,
 };
-use okinawa_scope_slots_tls::RecomposeScopeSlotsExt;
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope_slots_tls::RestartableScopeSlotsExt;
+use okinawa_scope_tls::RestartableScopeExt;
 use std::{
     cell::{
         Cell,
@@ -29,7 +29,7 @@ fn cached_calls_and_recalculations_preserve_slots() {
     let recorded = executions.clone();
     let reader = recomposer.clone();
     let mut count = 0;
-    let child = RecomposeScopeHolder::new_with_slots(move |input: usize, slots| {
+    let child = RestartableScopeHolder::new_with_slots(move |input: usize, slots| {
         reader.dependency_event(DependencyEvent::Read(1));
         count += 1;
         recorded.set(count);
@@ -40,7 +40,7 @@ fn cached_calls_and_recalculations_preserve_slots() {
     let read_input = input.clone();
     let reader = recomposer.clone();
     let nested = child.clone();
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         reader.dependency_event(DependencyEvent::Read(0));
         nested.call(read_input.get());
     });
@@ -108,7 +108,7 @@ fn retired_scope_clears_slots_after_observers_and_reenters_with_fresh_values() {
     let recomposer = Recomposer::<()>::new();
     let events = Rc::new(RefCell::new(Vec::new()));
     let recorded = events.clone();
-    let child = RecomposeScopeHolder::new_with_slots(move |(), slots| {
+    let child = RestartableScopeHolder::new_with_slots(move |(), slots| {
         slots.remember(|| Rc::new(SlotValue(recorded.clone())));
         slots.remember_occurred_lifecycle_observer(|| Observer(recorded.clone()));
     });
@@ -116,7 +116,7 @@ fn retired_scope_clears_slots_after_observers_and_reenters_with_fresh_values() {
     let read_visible = visible.clone();
     let reader = recomposer.clone();
     let nested = child.clone();
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         reader.dependency_event(DependencyEvent::Read(()));
 
         if read_visible.get() {
@@ -172,20 +172,20 @@ fn retired_scope_clears_slots_after_observers_and_reenters_with_fresh_values() {
 
 struct DirectScopeListener;
 
-impl RecomposeScopeListener for DirectScopeListener {
-    fn on_scope_occurrence(&self, _: ErasedRecomposeScopeHolder) {}
+impl ScopeListener for DirectScopeListener {
+    fn on_scope_occurrence(&self, _: ScopeOccurrence) {}
 
-    fn validate_scope(&self, _: &RecomposeScopeKey) -> CacheValidity {
+    fn validate_scope(&self, _: &ScopeKey) -> CacheValidity {
         CacheValidity::Valid
     }
 
-    fn on_scope_event(&self, _: RecomposeScopeEvent) {}
+    fn on_scope_event(&self, _: ScopeEvent) {}
 }
 
 #[test]
 #[should_panic(expected = "no LifecycleOccurrenceListener is installed")]
 fn execution_requires_the_lifecycle_listener() {
-    let scope = RecomposeScopeHolder::new_with_slots(|(), _| ());
+    let scope = RestartableScopeHolder::new_with_slots(|(), _| ());
 
     scope.call_with_listener(&DirectScopeListener, ());
 }
@@ -193,7 +193,7 @@ fn execution_requires_the_lifecycle_listener() {
 #[test]
 #[should_panic(expected = "calculation panic")]
 fn calculation_panic_propagates() {
-    let scope = RecomposeScopeHolder::new_with_slots(|(), _| -> () {
+    let scope = RestartableScopeHolder::new_with_slots(|(), _| -> () {
         panic!("calculation panic");
     });
 

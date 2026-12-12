@@ -1,7 +1,8 @@
 # okinawa-scope
 
-A memoized computation with stable identity. `RecomposeScopeHolder<I, O>` stores a calculation, the latest input, and its cached output. Both input and output support cloning and equality comparison.
+Memoized computations with stable identity. Both scope types clone their inputs and outputs, compare inputs for equality, and report each call to a `ScopeListener`. The listener can request a fresh calculation even when the input is unchanged.
 
-Call `call_with_listener(listener, input)` with a `RecomposeScopeListener`. The call reports the scope's occurrence. It runs the calculation when the input changes or the listener rejects the cached result. A scheduler can use the erased holder to recompute with the last input and observe whether the output changed.
+- `RestartableScopeHolder<I, O>` stores an `FnMut(I) -> O`. Use `call_with_listener(listener, input)` to evaluate it. A scheduler can use its erased holder to recompose with the last input. The output must support equality comparison.
+- `CachedScopeHolder<I, O>` takes a fresh `FnOnce(I) -> O` in `call_with_listener(listener, input, calculation)`. The holder keeps the latest input and result, and the closure may borrow from the call site.
 
-[Scope API](src/scope.rs) · [Listener contract](src/listener.rs) · [TLS calls](../scope-tls/README.md) · [Scope-owned slots](../scope-slots-tls/README.md)
+[Restartable scope](src/restartable/holder.rs) · [Cached scope](src/cached/holder.rs) · [Listener contract](src/common/listener.rs) · [TLS calls](../scope-tls/README.md) · [Scope-owned slots](../scope-slots-tls/README.md)

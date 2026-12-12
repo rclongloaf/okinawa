@@ -1,5 +1,3 @@
-use okinawa_scope_slots_tls::RecomposeScopeSlotGroupExt;
-use okinawa_slots::SlotGroupSession;
 #[doc(hidden)]
 pub use okinawa_slots_dsl as __slots_dsl;
 #[doc(hidden)]
@@ -9,30 +7,15 @@ pub use otaru_context_dsl as __context_dsl;
 #[doc(hidden)]
 pub use otaru_protocol as __protocol;
 
-/// Remembers a calculation with all changing data supplied through its input.
-/// The function pointer rejects hidden captures, including `Copy` locals.
-#[doc(hidden)]
-pub fn scope<I, R>(
-    slots: &mut SlotGroupSession,
-    input: I,
-    calculation: fn(I, &mut SlotGroupSession) -> R,
-) -> R
-where
-    I: Clone + PartialEq + 'static,
-    R: Clone + PartialEq + 'static,
-{
-    slots.remember_called_recompose_scope(input, calculation)
-}
-
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __okinawa_scope_plugin {
+macro_rules! __okinawa_scope_boundary {
     (payload {
         slots $lookup:tt child $child:tt binding $binding:tt
         run $run:tt captures $captures:tt entry $entry:tt contexts $contexts:tt body $body:tt
     }) => {
         $crate::__context_dsl::__otaru_capture_context! {
-            captures $contexts then [$crate::__okinawa_scope_plugin]
+            captures $contexts then [$crate::__okinawa_scope_boundary]
             state { slots $lookup child $child binding $binding run $run captures $captures entry $entry body $body }
         }
     };

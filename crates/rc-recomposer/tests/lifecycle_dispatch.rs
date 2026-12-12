@@ -28,8 +28,8 @@ use okinawa_recomposer::{
     DependencyEvent,
     Recomposer,
 };
-use okinawa_scope::RecomposeScopeHolder;
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope::RestartableScopeHolder;
+use okinawa_scope_tls::RestartableScopeExt;
 
 typed_tls!(Channel: dyn RcStateListener);
 impl RcStateChannel for Channel {}
@@ -50,7 +50,7 @@ fn direct_recomposer_dispatches_after_the_whole_initial_body() {
     let activated = Rc::new(Cell::new(false));
     let inside_callback = activated.clone();
     let effect = LifecycleObserverHolder::new(OnActivation(move || inside_callback.set(true)));
-    let root = RecomposeScopeHolder::new(move |()| effect.occur());
+    let root = RestartableScopeHolder::new(move |()| effect.occur());
     let result = recomposer.run_initial(|| {
         root.call(());
 
@@ -78,7 +78,7 @@ fn dispatch_waits_for_the_entire_pending_scope_drain() {
             callback_events.borrow_mut().push(activated);
         }));
 
-        RecomposeScopeHolder::new(move |()| {
+        RestartableScopeHolder::new(move |()| {
             events.borrow_mut().push(name);
 
             if shown.get::<Channel>() {
@@ -88,7 +88,7 @@ fn dispatch_waits_for_the_entire_pending_scope_drain() {
     };
     let first = make_child("calculate first", "activate first");
     let second = make_child("calculate second", "activate second");
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         first.call(());
         second.call(());
     });
@@ -124,7 +124,7 @@ fn lifecycle_writes_have_state_context_and_remain_pending_for_the_next_call() {
     let in_scope = output.clone();
     let counter = runs.clone();
     let reader = value.clone();
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         effect.occur();
         in_scope.set(reader.get::<Channel>());
         counter.set(counter.get() + 1);
@@ -151,7 +151,7 @@ fn lifecycle_panic_from_pending_drain_drops_remaining_events_and_poisons() {
     let later = later_callback.clone();
     let first = LifecycleObserverHolder::new(OnActivation(|| panic!("activation failed")));
     let second = LifecycleObserverHolder::new(OnActivation(move || later.set(true)));
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         if in_scope.get::<Channel>() {
             first.occur();
             second.occur();
@@ -188,7 +188,7 @@ fn same_recomposer_cannot_start_a_pass_during_lifecycle_dispatch() {
         let in_scope = recomposer.clone();
         let runs = Rc::new(Cell::new(0));
         let counter = runs.clone();
-        let root = RecomposeScopeHolder::new(move |()| {
+        let root = RestartableScopeHolder::new(move |()| {
             counter.set(counter.get() + 1);
             in_scope.dependency_event(DependencyEvent::Read(1));
             effect.occur();

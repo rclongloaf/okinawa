@@ -12,12 +12,12 @@ use std::rc::Rc;
 /// only increments that allocation's reference count; it does not allocate a
 /// separate identity object.
 #[derive(Clone)]
-pub struct RecomposeScopeKey {
+pub struct ScopeKey {
     allocation: Rc<dyn Any>,
 }
 
-impl RecomposeScopeKey {
-    pub(super) fn from_allocation<T>(allocation: Rc<T>) -> Self
+impl ScopeKey {
+    pub(crate) fn from_allocation<T>(allocation: Rc<T>) -> Self
     where
         T: 'static,
     {
@@ -29,24 +29,24 @@ impl RecomposeScopeKey {
     }
 }
 
-impl PartialEq for RecomposeScopeKey {
+impl PartialEq for ScopeKey {
     fn eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.allocation, &other.allocation)
     }
 }
 
-impl Eq for RecomposeScopeKey {}
+impl Eq for ScopeKey {}
 
-impl Hash for RecomposeScopeKey {
+impl Hash for ScopeKey {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.ptr().hash(state);
     }
 }
 
-impl fmt::Debug for RecomposeScopeKey {
+impl fmt::Debug for ScopeKey {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
-            .debug_tuple("RecomposeScopeKey")
+            .debug_tuple("ScopeKey")
             .field(&self.ptr())
             .finish()
     }

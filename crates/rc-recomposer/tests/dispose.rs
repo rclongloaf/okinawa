@@ -28,8 +28,8 @@ use okinawa_rc_state_tls::{
     RcStateChannel,
     RcStateExt,
 };
-use okinawa_scope::RecomposeScopeHolder;
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope::RestartableScopeHolder;
+use okinawa_scope_tls::RestartableScopeExt;
 use okinawa_tracked_slots::TrackedSlotGroup;
 use okinawa_tracked_slots_tls::TrackedSlotGroupExt;
 
@@ -86,7 +86,7 @@ fn dispose_retires_in_reverse_order_clears_slots_and_releases_scope_captures() {
     let events = Rc::new(RefCell::new(Vec::new()));
     let events_for_root = events.clone();
     let events_for_child = events.clone();
-    let child = RecomposeScopeHolder::new(move |()| {
+    let child = RestartableScopeHolder::new(move |()| {
         observer("inner", &events_for_child).occur();
     });
     let marker = Rc::new(());
@@ -97,7 +97,7 @@ fn dispose_retires_in_reverse_order_clears_slots_and_releases_scope_captures() {
     let source_for_root = source.clone();
     let retained_slots = Rc::new(RefCell::new(None));
     let slots_for_root = retained_slots.clone();
-    let root = RecomposeScopeHolder::new(move |group: TrackedSlotGroup| {
+    let root = RestartableScopeHolder::new(move |group: TrackedSlotGroup| {
         drop(marker.clone());
         runs_for_root.set(runs_for_root.get() + 1);
         source_for_root.get::<RcChannel>();
@@ -156,7 +156,7 @@ fn dispose_deactivates_the_current_observer_after_completed_passes() {
 
         let phase = RcState::new(0);
         let phase_for_root = phase.clone();
-        let root = RecomposeScopeHolder::new(move |()| match phase_for_root.get::<RcChannel>() {
+        let root = RestartableScopeHolder::new(move |()| match phase_for_root.get::<RcChannel>() {
             0 => a.occur(),
             1 => (),
             _ => b.occur(),
@@ -194,7 +194,7 @@ fn disposal_callbacks_can_use_state_but_cannot_reenter_the_closed_recomposer() {
             callback_recomposer.recompose();
         });
     }));
-    let root = RecomposeScopeHolder::new(move |()| effect.occur());
+    let root = RestartableScopeHolder::new(move |()| effect.occur());
 
     recomposer.run_initial(|| root.call(()));
     recomposer.dispose();
@@ -225,7 +225,7 @@ fn disposal_is_terminal_even_before_initialization_and_for_all_clones() {
 fn disposal_during_a_scope_panics_and_poisons_without_dispatching() {
     let recomposer = RcRecomposer::new();
     let nested = recomposer.clone();
-    let root = RecomposeScopeHolder::new(move |()| nested.dispose());
+    let root = RestartableScopeHolder::new(move |()| nested.dispose());
 
     assert_panic(
         "okinawa_recomposer.contract: lifecycle dispatch during an active pass",
@@ -248,7 +248,7 @@ fn disposal_during_activation_is_rejected() {
 
     let recomposer = RcRecomposer::new();
     let effect = LifecycleObserverHolder::new(DisposeOnActivation(recomposer.clone()));
-    let root = RecomposeScopeHolder::new(move |()| effect.occur());
+    let root = RestartableScopeHolder::new(move |()| effect.occur());
 
     assert_panic(
         "okinawa_recomposer.contract: nested lifecycle dispatch",
@@ -266,7 +266,7 @@ fn disposal_panic_drops_remaining_callbacks_without_retry() {
     let called_for_observer = called.clone();
     let first = LifecycleObserverHolder::new(OnDeactivate(move || called_for_observer.set(true)));
     let last = LifecycleObserverHolder::new(OnDeactivate(|| panic!("dispose failure")));
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         first.occur();
         last.occur();
     });

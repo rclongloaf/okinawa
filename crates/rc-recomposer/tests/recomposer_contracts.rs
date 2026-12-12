@@ -34,15 +34,15 @@ use okinawa_rc_state_tls::{
     RcStateExt,
 };
 use okinawa_recomposer::Recomposer;
-use okinawa_scope::RecomposeScopeHolder;
+use okinawa_scope::RestartableScopeHolder;
 use okinawa_scope_tls::{
-    RecomposeScopeExt,
-    with_current_recompose_scope_listener,
+    RestartableScopeExt,
+    with_current_scope_listener,
 };
 use okinawa_tracked_slots::TrackedSlotGroup;
 use okinawa_tracked_slots_tls::TrackedSlotGroupExt;
 
-fn run_initial<I, O>(recomposer: &RcRecomposer, scope: &RecomposeScopeHolder<I, O>, input: I) -> O
+fn run_initial<I, O>(recomposer: &RcRecomposer, scope: &RestartableScopeHolder<I, O>, input: I) -> O
 where
     I: Clone + PartialEq + 'static,
     O: Clone + PartialEq + 'static,
@@ -53,7 +53,7 @@ where
 // Value-producing scopes need an output consumer; the enclosing root returns ().
 fn run_initial_with_stable_root<I, O>(
     recomposer: &RcRecomposer,
-    scope: &RecomposeScopeHolder<I, O>,
+    scope: &RestartableScopeHolder<I, O>,
     input: I,
 ) -> O
 where
@@ -61,7 +61,7 @@ where
     O: Clone + PartialEq + 'static,
 {
     let child = scope.clone();
-    let root = RecomposeScopeHolder::new(move |input| {
+    let root = RestartableScopeHolder::new(move |input| {
         child.call(input);
     });
 
@@ -96,7 +96,7 @@ fn equivalent_write_after_direct_read_panics_and_poisons_recomposer() {
     let recomposer = RcRecomposer::new();
     let state = RcState::new(1_u32);
     let state_for_scope = state.clone();
-    let scope = RecomposeScopeHolder::new(move |()| {
+    let scope = RestartableScopeHolder::new(move |()| {
         let value = state_for_scope.get::<RcChannel>();
 
         state_for_scope.set::<RcChannel>(value);
@@ -114,10 +114,10 @@ fn equivalent_write_before_reader_scope_is_resolved_is_allowed() {
     let recomposer = RcRecomposer::new();
     let state = RcState::new(1_u32);
     let state_for_child = state.clone();
-    let child = RecomposeScopeHolder::new(move |()| state_for_child.get::<RcChannel>());
+    let child = RestartableScopeHolder::new(move |()| state_for_child.get::<RcChannel>());
     let state_for_root = state.clone();
     let child_for_root = child.clone();
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         state_for_root.set::<RcChannel>(1);
 
         child_for_root.call(())
@@ -133,14 +133,14 @@ fn equivalent_write_after_cached_ancestor_read_panics_and_poisons_recomposer() {
     let source = RcState::new(1_u32);
 
     let source_for_leaf = source.clone();
-    let leaf = RecomposeScopeHolder::new(move |()| source_for_leaf.get::<RcChannel>());
+    let leaf = RestartableScopeHolder::new(move |()| source_for_leaf.get::<RcChannel>());
     let leaf_for_middle = leaf.clone();
-    let middle = RecomposeScopeHolder::new(move |()| leaf_for_middle.call(()));
+    let middle = RestartableScopeHolder::new(move |()| leaf_for_middle.call(()));
 
     let trigger_for_root = trigger.clone();
     let source_for_root = source.clone();
     let middle_for_root = middle.clone();
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         let must_write = trigger_for_root.get::<RcChannel>();
         let value = middle_for_root.call(());
 
@@ -163,7 +163,7 @@ fn equivalent_write_after_cached_ancestor_read_panics_and_poisons_recomposer() {
 #[test]
 fn recomposer_owns_the_one_shot_initialization_guard() {
     let recomposer = Recomposer::<u8>::new();
-    let root = RecomposeScopeHolder::new(|()| 7_u32);
+    let root = RestartableScopeHolder::new(|()| 7_u32);
 
     assert_eq!(recomposer.run_initial(|| root.call(())), 7);
 
@@ -193,7 +193,7 @@ fn equivalent_non_unit_root_output_is_allowed() {
     let recomposer = RcRecomposer::new();
     let source = RcState::new(1_u32);
     let source_for_root = source.clone();
-    let root = RecomposeScopeHolder::new(move |()| source_for_root.get::<RcChannel>() % 2);
+    let root = RestartableScopeHolder::new(move |()| source_for_root.get::<RcChannel>() % 2);
 
     assert_eq!(recomposer.run_initial(|| root.call(())), 1);
 
@@ -209,9 +209,9 @@ fn changed_root_output_panics_for_direct_and_child_invalidation() {
         let recomposer = RcRecomposer::new();
         let source = RcState::new(1_u32);
         let source_for_child = source.clone();
-        let child = RecomposeScopeHolder::new(move |()| source_for_child.get::<RcChannel>());
+        let child = RestartableScopeHolder::new(move |()| source_for_child.get::<RcChannel>());
         let source_for_root = source.clone();
-        let root = RecomposeScopeHolder::new(move |()| {
+        let root = RestartableScopeHolder::new(move |()| {
             if use_child {
                 child.call(())
             } else {
@@ -232,7 +232,7 @@ fn changed_root_output_panics_for_direct_and_child_invalidation() {
 fn root_output_cannot_change_twice_during_initial_pass() {
     let recomposer = RcRecomposer::new();
     let value = Cell::new(0);
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         value.set(value.get() + 1);
 
         value.get()
@@ -242,7 +242,7 @@ fn root_output_cannot_change_twice_during_initial_pass() {
         recomposer.run_initial(|| {
             assert_eq!(root.call(()), 1);
 
-            with_current_recompose_scope_listener(|listener| {
+            with_current_scope_listener(|listener| {
                 root.erased().recompose_with_listener(listener);
             });
         });
@@ -257,7 +257,7 @@ fn changed_child_recomposes_before_its_reader() {
     let child_runs = Rc::new(Cell::new(0));
     let child_runs_for_scope = Rc::clone(&child_runs);
     let source_for_child = source.clone();
-    let child = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let child = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|_| {
             child_runs_for_scope.set(child_runs_for_scope.get() + 1);
 
@@ -268,7 +268,7 @@ fn changed_child_recomposes_before_its_reader() {
     let parent_runs = Rc::new(Cell::new(0));
     let parent_runs_for_scope = Rc::clone(&parent_runs);
     let child_for_parent = child.clone();
-    let parent = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let parent = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|group| {
             parent_runs_for_scope.set(parent_runs_for_scope.get() + 1);
 
@@ -298,14 +298,14 @@ fn equivalent_child_result_stops_propagation() {
     let recomposer = RcRecomposer::new();
     let source = RcState::new(1_u32);
     let source_for_child = source.clone();
-    let child = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let child = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|_| source_for_child.get::<RcChannel>() % 2)
     });
 
     let parent_runs = Rc::new(Cell::new(0));
     let parent_runs_for_scope = Rc::clone(&parent_runs);
     let child_for_parent = child.clone();
-    let parent = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let parent = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|group| {
             parent_runs_for_scope.set(parent_runs_for_scope.get() + 1);
 
@@ -331,7 +331,7 @@ fn directly_dirty_parent_validates_dirty_child_during_parent_execution() {
     let child_runs = Rc::new(Cell::new(0));
     let child_runs_for_scope = Rc::clone(&child_runs);
     let source_for_child = source.clone();
-    let child = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let child = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|_| {
             child_runs_for_scope.set(child_runs_for_scope.get() + 1);
 
@@ -343,7 +343,7 @@ fn directly_dirty_parent_validates_dirty_child_during_parent_execution() {
     let parent_runs_for_scope = Rc::clone(&parent_runs);
     let source_for_parent = source.clone();
     let child_for_parent = child.clone();
-    let parent = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let parent = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|group| {
             parent_runs_for_scope.set(parent_runs_for_scope.get() + 1);
 
@@ -371,7 +371,7 @@ fn omitted_scope_is_removed_and_revalidated_when_it_reappears() {
     let child_runs = Rc::new(Cell::new(0_u32));
     let child_source_for_scope = child_source.clone();
     let child_runs_for_scope = Rc::clone(&child_runs);
-    let child = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let child = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         child_runs_for_scope.set(child_runs_for_scope.get() + 1);
 
         group.enter(|_| child_source_for_scope.get::<RcChannel>())
@@ -379,7 +379,7 @@ fn omitted_scope_is_removed_and_revalidated_when_it_reappears() {
 
     let include_for_parent = include.clone();
     let child_for_parent = child.clone();
-    let parent = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let parent = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|group| {
             include_for_parent.get::<RcChannel>().then(|| {
                 let child_group = group.remember(TrackedSlotGroup::new);
@@ -422,7 +422,7 @@ fn dynamic_provider_state_is_owned_by_each_occurrence() {
     let second = Rc::new(RefCell::new(None));
     let first_for_scope = Rc::clone(&first);
     let second_for_scope = Rc::clone(&second);
-    let root_scope = RecomposeScopeHolder::new(move |root: TrackedSlotGroup| {
+    let root_scope = RestartableScopeHolder::new(move |root: TrackedSlotGroup| {
         root.enter(|root| {
             let child = root.remember(TrackedSlotGroup::new);
             let out = Rc::clone(&first_for_scope);
@@ -484,7 +484,7 @@ fn lifecycle_observers_open_forward_and_close_in_reverse() {
     let shown_for_scope = shown.clone();
     let events = Rc::new(RefCell::new(Vec::new()));
     let events_for_scope = Rc::clone(&events);
-    let scope = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let scope = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|group| {
             if shown_for_scope.get::<RcChannel>() {
                 group.remember_occurred_lifecycle_observer(|| RecordingLifecycleObserver {
@@ -524,7 +524,7 @@ fn lifecycle_observer_storage_is_independent_from_slots() {
         name: "external",
         events: Rc::clone(&events),
     });
-    let scope = RecomposeScopeHolder::new(
+    let scope = RestartableScopeHolder::new(
         move |(group, observer, ()): (TrackedSlotGroup, LifecycleObserverHolder, ())| {
             group.enter(|_| {
                 if shown_for_scope.get::<RcChannel>() {
@@ -554,7 +554,7 @@ fn lifecycle_transitions_dispatch_at_the_end_of_each_call() {
         })
     });
     let events_during_scope = events.clone();
-    let scope = RecomposeScopeHolder::new(move |()| {
+    let scope = RestartableScopeHolder::new(move |()| {
         let previous_events = events_during_scope.borrow().clone();
 
         a.occur();
@@ -597,7 +597,7 @@ fn omitted_tracked_group_clears_slots_and_recreates_contents() {
     let creations = Rc::new(Cell::new(0));
     let creations_for_scope = Rc::clone(&creations);
     let lazy = TrackedSlotGroup::new();
-    let scope = RecomposeScopeHolder::new(
+    let scope = RestartableScopeHolder::new(
         move |(owner, lazy, ()): (TrackedSlotGroup, TrackedSlotGroup, ())| {
             owner.enter(|_| {
                 if shown_for_scope.get::<RcChannel>() {
@@ -643,7 +643,7 @@ fn tracked_group_move_retains_slots_without_reinitialization() {
     let creations = Rc::new(Cell::new(0));
     let creations_for_scope = Rc::clone(&creations);
     let movable = TrackedSlotGroup::new();
-    let scope = RecomposeScopeHolder::new(
+    let scope = RestartableScopeHolder::new(
         move |(owner, movable, ()): (TrackedSlotGroup, TrackedSlotGroup, ())| {
             owner.enter(|owner| {
                 owner.enter_keyed_group(|keys| {
@@ -691,24 +691,25 @@ fn detached_subtree_can_move_to_an_earlier_owner() {
 
     let leaf_runs = Rc::new(Cell::new(0));
     let leaf_runs_for_scope = Rc::clone(&leaf_runs);
-    let leaf = RecomposeScopeHolder::new(move |()| {
+    let leaf = RestartableScopeHolder::new(move |()| {
         leaf_runs_for_scope.set(leaf_runs_for_scope.get() + 1);
 
         7_u32
     });
 
     let leaf_for_left = leaf.clone();
-    let left =
-        RecomposeScopeHolder::new(move |owns_leaf: bool| owns_leaf.then(|| leaf_for_left.call(())));
+    let left = RestartableScopeHolder::new(move |owns_leaf: bool| {
+        owns_leaf.then(|| leaf_for_left.call(()))
+    });
     let leaf_for_right = leaf.clone();
-    let right = RecomposeScopeHolder::new(move |owns_leaf: bool| {
+    let right = RestartableScopeHolder::new(move |owns_leaf: bool| {
         owns_leaf.then(|| leaf_for_right.call(()))
     });
 
     let moved_for_root = moved.clone();
     let left_for_root = left.clone();
     let right_for_root = right.clone();
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         if moved_for_root.get::<RcChannel>() {
             right_for_root.call(true);
             left_for_root.call(false);
@@ -734,21 +735,21 @@ fn detached_subtree_can_move_to_an_earlier_owner() {
 fn moved_child_forces_the_old_cached_owner_to_execute() {
     let recomposer = RcRecomposer::new();
     let moved = RcState::new(false);
-    let leaf = RecomposeScopeHolder::new(|()| 7_u32);
+    let leaf = RestartableScopeHolder::new(|()| 7_u32);
 
     let leaf_for_left = leaf.clone();
-    let left = RecomposeScopeHolder::new(move |()| {
+    let left = RestartableScopeHolder::new(move |()| {
         leaf_for_left.call(());
     });
     let leaf_for_right = leaf.clone();
-    let right = RecomposeScopeHolder::new(move |owns_leaf: bool| {
+    let right = RestartableScopeHolder::new(move |owns_leaf: bool| {
         owns_leaf.then(|| leaf_for_right.call(()))
     });
 
     let moved_for_root = moved.clone();
     let left_for_root = left.clone();
     let right_for_root = right.clone();
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         if moved_for_root.get::<RcChannel>() {
             right_for_root.call(true);
             left_for_root.call(());
@@ -773,7 +774,7 @@ fn moved_inner_scope_only_recomputes_old_ancestors_when_output_changes() {
         let moved = RcState::new(false);
         let leaf_runs = Rc::new(Cell::new(0));
         let leaf_runs_for_scope = Rc::clone(&leaf_runs);
-        let leaf = RecomposeScopeHolder::new(move |()| {
+        let leaf = RestartableScopeHolder::new(move |()| {
             leaf_runs_for_scope.set(leaf_runs_for_scope.get() + 1);
 
             7_u32
@@ -782,7 +783,7 @@ fn moved_inner_scope_only_recomputes_old_ancestors_when_output_changes() {
         let owner_runs = Rc::new(Cell::new(0));
         let owner_runs_for_scope = Rc::clone(&owner_runs);
         let leaf_for_owner = leaf.clone();
-        let owner = RecomposeScopeHolder::new(move |()| {
+        let owner = RestartableScopeHolder::new(move |()| {
             let previous_runs = owner_runs_for_scope.get();
 
             owner_runs_for_scope.set(previous_runs + 1);
@@ -798,16 +799,16 @@ fn moved_inner_scope_only_recomputes_old_ancestors_when_output_changes() {
 
         let ancestor_runs = Rc::new(Cell::new(0));
         let ancestor_runs_for_scope = Rc::clone(&ancestor_runs);
-        let ancestor = RecomposeScopeHolder::new(move |()| {
+        let ancestor = RestartableScopeHolder::new(move |()| {
             ancestor_runs_for_scope.set(ancestor_runs_for_scope.get() + 1);
 
             owner.call(())
         });
         let new_owner =
-            RecomposeScopeHolder::new(move |owns_leaf: bool| owns_leaf.then(|| leaf.call(())));
+            RestartableScopeHolder::new(move |owns_leaf: bool| owns_leaf.then(|| leaf.call(())));
         let moved_for_root = moved.clone();
         let ancestor_for_root = ancestor.clone();
-        let root = RecomposeScopeHolder::new(move |()| {
+        let root = RestartableScopeHolder::new(move |()| {
             if moved_for_root.get::<RcChannel>() {
                 new_owner.call(true);
                 ancestor_for_root.call(());
@@ -832,7 +833,7 @@ fn moved_inner_scope_only_recomputes_old_ancestors_when_output_changes() {
 #[test]
 fn callback_panic_poisoning_disallows_every_retry() {
     let recomposer = RcRecomposer::new();
-    let scope = RecomposeScopeHolder::new(|(group, ()): (TrackedSlotGroup, ())| -> () {
+    let scope = RestartableScopeHolder::new(|(group, ()): (TrackedSlotGroup, ())| -> () {
         group.enter(|_| panic!("boom"));
     });
 
@@ -860,7 +861,7 @@ fn recomposition_panic_poisoning_disallows_a_second_attempt() {
     let recomposer = RcRecomposer::new();
     let should_panic = RcState::new(false);
     let should_panic_for_scope = should_panic.clone();
-    let scope = RecomposeScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
+    let scope = RestartableScopeHolder::new(move |(group, ()): (TrackedSlotGroup, ())| {
         group.enter(|_| {
             assert!(!should_panic_for_scope.get::<RcChannel>(), "boom");
         });
@@ -885,7 +886,7 @@ impl LifecycleObserver for PanickingLifecycleObserver {
 #[test]
 fn lifecycle_panic_poisoning_disallows_future_work() {
     let recomposer = RcRecomposer::new();
-    let root = RecomposeScopeHolder::new(|group: TrackedSlotGroup| {
+    let root = RestartableScopeHolder::new(|group: TrackedSlotGroup| {
         group.enter(|group| {
             group.remember_occurred_lifecycle_observer(|| PanickingLifecycleObserver);
         });

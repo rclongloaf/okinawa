@@ -18,11 +18,11 @@ fn clear_returns_reverse_tree_order_and_releases_subscriptions() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
     graph.record_read("root-state");
     graph.record_leaf_occurrence("outer");
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.record_read("child-state");
     graph.record_leaf_occurrence("inner");
@@ -53,7 +53,7 @@ fn clear_rejects_an_active_pass_and_clears_the_finalized_tree() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
     graph.record_leaf_occurrence("old");
     graph.close_scope(&1, true);
@@ -93,7 +93,7 @@ fn first_scope_is_the_only_root_and_leaf_cannot_be_root() {
         .is_err()
     );
 
-    let root = graph.record_scope_occurrence(1, 10);
+    let root = graph.record_restartable_occurrence(1, 10);
 
     assert_eq!(root.parent, None);
     assert!(root.fresh);
@@ -103,7 +103,7 @@ fn first_scope_is_the_only_root_and_leaf_cannot_be_root() {
 
     assert!(
         catch_unwind(AssertUnwindSafe(|| {
-            graph.record_scope_occurrence(1, 20);
+            graph.record_restartable_occurrence(1, 20);
         }))
         .is_err()
     );
@@ -114,10 +114,10 @@ fn scope_and_leaf_have_separate_identity_types_and_only_scope_has_driver() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
 
-    let child = graph.record_scope_occurrence(2, 20);
+    let child = graph.record_restartable_occurrence(2, 20);
     let leaf = graph.record_leaf_occurrence("effect");
 
     graph.close_scope(&1, true);
@@ -133,10 +133,10 @@ fn parent_is_selected_before_dirty_child() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
     graph.record_read("state");
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.record_read("state");
     graph.close_scope(&2, true);
@@ -162,9 +162,9 @@ fn cache_status_rejects_a_detached_scope() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.close_scope(&2, true);
     graph.close_scope(&1, true);
@@ -191,15 +191,15 @@ fn inner_detached_scope_moves_and_dirties_old_owner() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
     graph.close_scope(&3, true);
     graph.close_scope(&2, true);
-    graph.record_scope_occurrence(4, 40);
+    graph.record_restartable_occurrence(4, 40);
     graph.open_scope(4);
     graph.close_scope(&4, true);
     graph.close_scope(&1, true);
@@ -207,11 +207,11 @@ fn inner_detached_scope_moves_and_dirties_old_owner() {
 
     graph.begin_pass();
     graph.open_scope(1);
-    graph.record_scope_occurrence(4, 40);
+    graph.record_restartable_occurrence(4, 40);
     graph.open_scope(4);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.close_scope(&4, true);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
 
     assert_eq!(graph.cache_status(&2), CacheStatus::Invalid);
 
@@ -258,15 +258,15 @@ fn cached_scope_claim_blocks_later_duplicate_child_occurrence() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
     graph.close_scope(&3, true);
     graph.close_scope(&2, true);
-    graph.record_scope_occurrence(4, 40);
+    graph.record_restartable_occurrence(4, 40);
     graph.open_scope(4);
     graph.close_scope(&4, true);
     graph.close_scope(&1, true);
@@ -274,13 +274,13 @@ fn cached_scope_claim_blocks_later_duplicate_child_occurrence() {
 
     graph.begin_pass();
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
-    graph.record_scope_occurrence(4, 40);
+    graph.record_restartable_occurrence(2, 20);
+    graph.record_restartable_occurrence(4, 40);
     graph.open_scope(4);
 
     assert!(
         catch_unwind(AssertUnwindSafe(|| {
-            graph.record_scope_occurrence(3, 30);
+            graph.record_restartable_occurrence(3, 30);
         }))
         .is_err()
     );
@@ -291,15 +291,15 @@ fn executing_ancestor_releases_omitted_child_for_reuse() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
     graph.close_scope(&3, true);
     graph.close_scope(&2, true);
-    graph.record_scope_occurrence(4, 40);
+    graph.record_restartable_occurrence(4, 40);
     graph.open_scope(4);
     graph.close_scope(&4, true);
     graph.close_scope(&1, true);
@@ -307,12 +307,12 @@ fn executing_ancestor_releases_omitted_child_for_reuse() {
 
     graph.begin_pass();
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.close_scope(&2, true);
-    graph.record_scope_occurrence(4, 40);
+    graph.record_restartable_occurrence(4, 40);
     graph.open_scope(4);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.close_scope(&4, true);
     graph.close_scope(&1, true);
     finish_pass(&mut graph);
@@ -323,13 +323,13 @@ fn leaf_occurrence_is_unique_even_through_cached_scope() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.record_leaf_occurrence("effect");
     graph.close_scope(&2, true);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
     graph.close_scope(&3, true);
     graph.close_scope(&1, true);
@@ -337,8 +337,8 @@ fn leaf_occurrence_is_unique_even_through_cached_scope() {
 
     graph.begin_pass();
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(2, 20);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
 
     assert!(
@@ -354,9 +354,9 @@ fn removed_subtree_reports_leaves_before_their_scope() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.record_leaf_occurrence("first");
     graph.record_leaf_occurrence("second");
@@ -387,7 +387,7 @@ fn extracted_inner_occurrence_only_dirties_its_direct_owner() {
         graph.begin_pass();
 
         for scope in 1..=4 {
-            graph.record_scope_occurrence(scope, scope * 10);
+            graph.record_restartable_occurrence(scope, scope * 10);
             graph.open_scope(scope);
         }
 
@@ -405,14 +405,14 @@ fn extracted_inner_occurrence_only_dirties_its_direct_owner() {
 
         match &moved {
             OccurrenceKey::Scope(scope) => {
-                graph.record_scope_occurrence(*scope, *scope * 10);
+                graph.record_restartable_occurrence(*scope, *scope * 10);
             }
             OccurrenceKey::Leaf(leaf) => {
                 graph.record_leaf_occurrence(*leaf);
             }
         }
 
-        graph.record_scope_occurrence(2, 20);
+        graph.record_restartable_occurrence(2, 20);
 
         assert_eq!(graph.cache_status(&3), CacheStatus::Invalid);
         assert_eq!(graph.cache_status(&2), CacheStatus::DirtyDescendant(3));
@@ -428,7 +428,7 @@ fn extracted_inner_occurrence_only_dirties_its_direct_owner() {
                 graph.record_leaf_occurrence("leaf");
             }
             OccurrenceKey::Leaf(_) => {
-                graph.record_scope_occurrence(4, 40);
+                graph.record_restartable_occurrence(4, 40);
             }
         }
 
@@ -447,14 +447,14 @@ fn extracted_occurrence_updates_both_child_maps() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(0, 0);
+    graph.record_restartable_occurrence(0, 0);
     graph.open_scope(0);
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.close_scope(&2, true);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
     graph.close_scope(&3, true);
     graph.close_scope(&1, true);
@@ -463,7 +463,7 @@ fn extracted_occurrence_updates_both_child_maps() {
 
     graph.begin_pass();
     graph.open_scope(0);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
 
     assert_eq!(
         graph
@@ -478,9 +478,9 @@ fn extracted_occurrence_updates_both_child_maps() {
         HashMap::from([(OccurrenceKey::Scope(3), 1)])
     );
 
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.close_scope(&1, true);
     graph.close_scope(&0, true);
     finish_pass(&mut graph);
@@ -505,7 +505,7 @@ fn direct_read_reports_a_read_write_conflict() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
     graph.record_read("state");
 
@@ -519,10 +519,10 @@ fn direct_read_by_open_ancestor_reports_a_nested_conflict() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
     graph.record_read("state");
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
 
     assert!(graph.has_read_write_conflict(&"state"));
@@ -535,7 +535,7 @@ fn write_before_direct_read_has_no_conflict() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
 
     assert!(!graph.has_read_write_conflict(&"state"));
@@ -550,11 +550,11 @@ fn cached_ancestor_reports_descendant_read_write_conflict() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
     graph.record_read("state");
     graph.close_scope(&3, true);
@@ -564,7 +564,7 @@ fn cached_ancestor_reports_descendant_read_write_conflict() {
 
     graph.begin_pass();
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.mark_scope_resolved(&2);
 
     assert!(graph.has_read_write_conflict(&"state"));
@@ -577,9 +577,9 @@ fn changed_child_output_is_consumed_by_executing_parent() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.close_scope(&2, true);
     graph.scope_output_changed(&2);
@@ -594,9 +594,9 @@ fn independently_changed_child_output_dirties_its_single_parent() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.close_scope(&2, true);
     graph.close_scope(&1, true);
@@ -611,7 +611,7 @@ fn independently_changed_child_output_dirties_its_single_parent() {
     assert_eq!(graph.next_pending(), Some(1));
 
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.mark_scope_resolved(&2);
     graph.close_scope(&1, true);
     finish_pass(&mut graph);
@@ -624,11 +624,11 @@ fn changed_child_output_cannot_cross_resolved_ancestor() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
     graph.close_scope(&3, true);
     graph.close_scope(&2, true);
@@ -650,11 +650,11 @@ fn saved_reader_in_unprocessed_branch_is_invalidated_until_open_ancestor() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
-    graph.record_scope_occurrence(3, 30);
+    graph.record_restartable_occurrence(3, 30);
     graph.open_scope(3);
     graph.record_read("state");
     graph.close_scope(&3, true);
@@ -664,7 +664,7 @@ fn saved_reader_in_unprocessed_branch_is_invalidated_until_open_ancestor() {
 
     graph.begin_pass();
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
 
     assert!(!graph.has_read_write_conflict(&"state"));
 
@@ -683,7 +683,7 @@ fn saved_read_of_currently_executing_scope_is_not_a_completed_read() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
     graph.record_read("state");
     graph.close_scope(&1, true);
@@ -707,9 +707,9 @@ fn write_before_cached_ancestor_resolution_is_allowed() {
     let mut graph = Graph::new();
 
     graph.begin_pass();
-    graph.record_scope_occurrence(1, 10);
+    graph.record_restartable_occurrence(1, 10);
     graph.open_scope(1);
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.open_scope(2);
     graph.record_read("state");
     graph.close_scope(&2, true);
@@ -721,7 +721,7 @@ fn write_before_cached_ancestor_resolution_is_allowed() {
 
     assert!(!graph.has_read_write_conflict(&"state"));
 
-    graph.record_scope_occurrence(2, 20);
+    graph.record_restartable_occurrence(2, 20);
     graph.mark_scope_resolved(&2);
     graph.close_scope(&1, true);
     finish_pass(&mut graph);

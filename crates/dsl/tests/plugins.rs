@@ -69,9 +69,9 @@ use widgets::{
 fn application(offset: u32) -> (u32, u32, u32) {
     compose! {
         let before = #Providers.binding::<Number>();
-        let result = scope {
+        let result = restartable {
             let title = call show(11) with ctx(Providers + Slots) |index| {
-                scope { call caption(index + offset) }
+                restartable { call caption(index + offset) }
             };
             title + call footer()
         };
@@ -103,7 +103,7 @@ fn scope_also_accepts_a_rust_block_with_only_slots_available() {
         move || {
             root_slots.enter(|slots| {
                 compose!(context { Slots: slots }, [offset], {
-                    scope {
+                    restartable {
                         let step = #Slots.remember(|| 2_u32);
                         offset * step
                     }
@@ -173,7 +173,7 @@ fn with_evaluates_block_arguments_before_the_call() {
 fn conditional_slots(input: Option<u32>) -> (u32, Rc<()>) {
     compose! {
         let value = match input {
-            Some(value) => scope { value * #Slots.remember(|| 2) },
+            Some(value) => restartable { value * #Slots.remember(|| 2) },
             None => remember [] { 7 },
         };
         (value, #Slots.remember(|| Rc::new(())))
@@ -254,7 +254,7 @@ fn pure_rust_scope_allows_control_transfer_to_its_own_loops() {
         move || {
             root_slots.enter(|slots| {
                 compose!(context { Slots: slots }, [value], {
-                    scope {
+                    restartable {
                         let mut total = 0;
                         'items: for current in 0..value {
                             if current >= 3 { break 'items; }

@@ -1,2 +1,4 @@
 /target/
+/crates/*/tests/fixtures/*/target/
+/crates/*/tests/fixtures/*/Cargo.lock
 /.idea/

@@ -93,13 +93,13 @@ fn lexical_analysis_reports_opaque_code_and_outer_writes() {
 #[test]
 fn early_transfers_and_unkeyed_composition_loops_are_diagnosed() {
     for (tokens, expected) in [
-        (quote! { scope { return 4; } }, "callback boundary"),
+        (quote! { restartable { return 4; } }, "callback boundary"),
         (
-            quote! { scope { call consume(return 4); } },
+            quote! { restartable { call consume(return 4); } },
             "callback boundary",
         ),
         (
-            quote! { node { scope { emit call child(); } } },
+            quote! { node { restartable { emit call child(); } } },
             "emit requires an enclosing node block in the same scope",
         ),
         (
@@ -141,8 +141,8 @@ fn call_captures_ordinary_arguments_and_preserves_rust_uses_of_the_word() {
 #[test]
 fn nested_scope_inputs_are_dependencies_of_the_enclosing_scope() {
     let body = block(quote! {
-        scope (alias = value.clone()) {
-            scope { alias + other }
+        restartable (alias = value.clone()) {
+            restartable { alias + other }
         }
     })
     .unwrap();
@@ -163,7 +163,7 @@ fn block_forms_remain_valid_statements_without_semicolons() {
             with_context { Providers: &new } { consume(#Providers, #Slots); }
         }
         with_context { Providers: &new } { consume(#Providers, #Slots); }
-        scope (value = 1) { consume(value); }
+        restartable (value = 1) { consume(value); }
         finish();"
         .parse()
         .unwrap();
@@ -174,7 +174,7 @@ fn block_forms_remain_valid_statements_without_semicolons() {
 #[test]
 fn field_colons_allow_dsl_but_path_separators_and_methods_do_not() {
     let body = quote! {
-        Result { value: remember all { 3 }, other: scope { call produce() } };
+        Result { value: remember all { 3 }, other: restartable { call produce() } };
         module::remember { value: 1 };
         object.remember(|| 2);
     };
@@ -205,7 +205,7 @@ fn profiling_hook_is_opt_in_for_functions_and_scopes() {
     let mut engine = standard(parse_quote!(::okinawa_dsl)).unwrap();
     let function = quote! {
         support [::okinawa_dsl] name [sample] visible []
-        body { view! { scope { 1 } } }
+        body { view! { restartable { 1 } } }
     };
     let unprofiled = context::frontend::expand_host(&engine, "view", function.clone())
         .unwrap()
@@ -224,7 +224,7 @@ fn block_forms_allow_match_arms_without_trailing_commas() {
     let body = quote! {
         match value {
             Some(value) => reset(value) {
-                with_context { Providers: &new } { scope { call produce(value) } }
+                with_context { Providers: &new } { restartable { call produce(value) } }
             }
             None => remember [] { 0 }
         }
@@ -278,7 +278,7 @@ fn enclosing_scope_observes_initial_captures_as_well_as_explicit_keys() {
 fn nested_explicit_composition_context_is_an_enclosing_scope_input() {
     let body = block(quote! {
         with_context { Providers: other_providers } {
-            scope { call leaf(value) }
+            restartable { call leaf(value) }
         };
     })
     .unwrap();
@@ -295,13 +295,20 @@ fn nested_explicit_composition_context_is_an_enclosing_scope_input() {
 
 #[test]
 fn reserved_names_and_argument_suffixes_report_the_conflicting_syntax() {
-    let Err(error) = block(quote! { if scope { 1 } else { 0 } }) else {
-        panic!("expected a reserved name diagnostic");
-    };
-    assert!(
-        error.to_string().contains("the name `scope` is reserved"),
-        "{error}"
-    );
+    for (tokens, keyword) in [
+        (quote! { if restartable { 1 } else { 0 } }, "restartable"),
+        (quote! { if cached { 1 } else { 0 } }, "cached"),
+    ] {
+        let Err(error) = block(tokens) else {
+            panic!("expected a reserved name diagnostic");
+        };
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("the name `{keyword}` is reserved")),
+            "{error}"
+        );
+    }
 
     let Err(error) = block(quote! { let with = true; if with { 1 } else { 0 } }) else {
         panic!("expected a reserved name diagnostic for with");

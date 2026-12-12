@@ -28,7 +28,7 @@ where
     dirty_children: BTreeMap<usize, S>,
     dependencies: HashSet<D>,
     invalidated: HashSet<D>,
-    driver: V,
+    driver: Option<V>,
     executing: bool,
     forced_dirty: bool,
     last_occurred_pass: u64,
@@ -42,7 +42,7 @@ where
     D: GraphKey,
     V: Clone,
 {
-    fn new(driver: V, occurred_pass: u64) -> Self {
+    fn new(driver: Option<V>, occurred_pass: u64) -> Self {
         Self {
             parent: None,
             child_positions: HashMap::new(),
@@ -90,8 +90,8 @@ where
 /// The driver is an opaque cloneable value. The graph retains and returns it
 /// without imposing an execution interface; only the caller invokes it.
 ///
-/// The first scope occurrence becomes the graph root. Every later scope and
-/// every leaf occurrence requires a currently open parent scope. Opening a
+/// The first scope occurrence must be restartable and becomes the graph root.
+/// Every later scope and every leaf occurrence requires an open parent. Opening a
 /// scope provisionally detaches its previously committed direct children.
 /// Occurrences produced by the new execution attach cached components in their
 /// new order.
@@ -101,9 +101,10 @@ where
 /// Detachment removes both links immediately without renumbering other edges.
 ///
 /// An occurrence may extract an inner subtree from a detached component.
-/// Extraction marks only its old direct owner structurally dirty. Ancestors
-/// validate that dirty descendant before reusing their caches, and changed
-/// outputs propagate upwards through their direct owners as usual.
+/// Extraction marks its old direct owner structurally dirty. A dirty cached
+/// scope makes its enclosing cached scopes and the nearest restartable scope
+/// dirty, up to a parent that is already executing. A restartable scope's changed
+/// output is propagated to its direct owner.
 ///
 /// Each scope indexes only dirty child subtrees by their occurrence positions.
 /// A subtree's transition between clean and dirty propagates to its ancestors
@@ -219,14 +220,24 @@ where
         self.pass_active = false;
     }
 
-    /// Records an executable scope occurrence.
-    ///
-    /// The first scope automatically becomes the only root. A later scope must
-    /// occur inside the currently open scope.
-    pub fn record_scope_occurrence(&mut self, scope: S, driver: V) -> Occurrence<S, L> {
+    /// Records a restartable scope's structural occurrence and retained driver.
+    pub fn record_restartable_occurrence(&mut self, scope: S, driver: V) -> Occurrence<S, L> {
+        self.record_scope_occurrence(scope, Some(driver))
+    }
+
+    /// Records a scope that runs only when its enclosing calculation calls it.
+    pub fn record_cached_occurrence(&mut self, scope: S) -> Occurrence<S, L> {
+        self.record_scope_occurrence(scope, None)
+    }
+
+    fn record_scope_occurrence(&mut self, scope: S, driver: Option<V>) -> Occurrence<S, L> {
         self.assert_in_pass("scope occurrence");
 
         if self.root.is_none() {
+            assert!(
+                driver.is_some(),
+                "okinawa_graph.graph.contract: the root scope must be restartable"
+            );
             self.scopes
                 .insert(scope.clone(), StoredScope::new(driver, self.pass_id));
             self.root = Some(scope.clone());
@@ -258,6 +269,11 @@ where
                 .get_mut(&scope)
                 .expect("existing occurrence scope is stored");
 
+            assert_eq!(
+                stored.driver.is_some(),
+                driver.is_some(),
+                "okinawa_graph.graph.contract: scope kind changed"
+            );
             stored.driver = driver;
             stored.last_occurred_pass = self.pass_id;
         }
@@ -457,6 +473,7 @@ where
             self.update_scope_dirty(&reader, |scope| {
                 scope.invalidated.insert(dependency.clone());
             });
+            self.propagate_cached_invalidation(&reader);
         }
     }
 
@@ -507,21 +524,28 @@ where
             return CacheStatus::Invalid;
         }
 
-        stored
+        let descendant = stored
             .dirty_children
             .first_key_value()
-            .and_then(|(_, child)| self.first_dirty_scope(child))
-            .map_or(CacheStatus::Valid, CacheStatus::DirtyDescendant)
+            .and_then(|(_, child)| self.first_dirty_scope(child));
+        match descendant {
+            Some(key) if self.scopes[&key].driver.is_some() => CacheStatus::DirtyDescendant(key),
+            Some(_) => CacheStatus::Invalid,
+            None => CacheStatus::Valid,
+        }
     }
 
     pub fn next_pending(&self) -> Option<S> {
-        self.root
-            .as_ref()
-            .and_then(|root| self.first_dirty_scope(root))
+        let pending = self.first_dirty_scope(self.root.as_ref()?)?;
+        assert!(
+            self.scopes[&pending].driver.is_some(),
+            "okinawa_graph.graph.internal: dirty cached scope has no pending restartable ancestor"
+        );
+        Some(pending)
     }
 
     pub fn driver(&self, scope: &S) -> Option<V> {
-        self.scopes.get(scope).map(|stored| stored.driver.clone())
+        self.scopes.get(scope)?.driver.clone()
     }
 
     pub fn finalize_pending_removals(&mut self) -> Vec<OccurrenceKey<S, L>> {
@@ -879,6 +903,26 @@ where
 
     fn mark_scope_dirty(&mut self, scope: &S) {
         self.update_scope_dirty(scope, |stored| stored.forced_dirty = true);
+        self.propagate_cached_invalidation(scope);
+    }
+
+    fn propagate_cached_invalidation(&mut self, scope: &S) {
+        let mut current = scope.clone();
+        loop {
+            let stored = &self.scopes[&current];
+            if stored.driver.is_some() {
+                break;
+            }
+            let Some(parent) = stored.parent.clone() else {
+                break;
+            };
+            if self.scopes[&parent].executing {
+                // The active parent will validate the child before consuming its result.
+                break;
+            }
+            self.update_scope_dirty(&parent, |stored| stored.forced_dirty = true);
+            current = parent;
+        }
     }
 
     /// Publishes only clean/dirty transitions of the whole subtree. A change

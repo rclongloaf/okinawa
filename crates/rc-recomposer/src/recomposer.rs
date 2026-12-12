@@ -16,8 +16,8 @@ use okinawa_rc_state_tls::{
     with_forwarding_listener,
 };
 use okinawa_recomposer::Recomposer;
-use okinawa_scope::RecomposeScopeHolder;
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope::RestartableScopeHolder;
+use okinawa_scope_tls::RestartableScopeExt;
 
 use crate::RcStateRecomposerListener;
 
@@ -128,7 +128,7 @@ impl<K: RcStateChannel> RcRecomposer<K> {
         // The graph root returns unit. This slot transfers only its first output to the caller.
         let result = Rc::new(Cell::new(None));
         let mut result_slot = Some(result.clone());
-        let root = RecomposeScopeHolder::new(move |()| {
+        let root = RestartableScopeHolder::new(move |()| {
             let value = composition();
             if let Some(slot) = result_slot.take() {
                 slot.set(Some(value));

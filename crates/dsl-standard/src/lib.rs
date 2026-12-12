@@ -27,7 +27,8 @@ struct StandardPlugins {
 
 #[derive(Clone, Copy)]
 pub struct InstalledPlugins {
-    pub scope: PluginId,
+    pub restartable: PluginId,
+    pub cached: PluginId,
     pub slot_control_flow: PluginId,
 }
 
@@ -57,7 +58,7 @@ pub fn standard(facade: Path) -> Result<Engine> {
         parse_quote!(#facade::__provider_dsl),
     )?;
     let scope_runtime: Path = parse_quote!(#facade::__scope_dsl);
-    let scope = okinawa_scope_dsl::compiler::install(&mut engine, scope_runtime.clone())?;
+    let scopes = okinawa_scope_dsl::compiler::install(&mut engine, scope_runtime.clone())?;
     okinawa_node_dsl::compiler::install(
         &mut engine,
         parse_quote!(#facade::__node_dsl),
@@ -68,7 +69,8 @@ pub fn standard(facade: Path) -> Result<Engine> {
         okinawa_slots_dsl::compiler::install(&mut engine, facade, slots_runtime)?;
 
     engine.config_mut::<StandardPlugins>().installed = Some(InstalledPlugins {
-        scope,
+        restartable: scopes.restartable,
+        cached: scopes.cached,
         slot_control_flow,
     });
     Ok(engine)

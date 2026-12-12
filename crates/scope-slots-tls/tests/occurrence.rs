@@ -10,12 +10,12 @@ use okinawa_recomposer::{
     DependencyEvent,
     Recomposer,
 };
-use okinawa_scope::RecomposeScopeHolder;
+use okinawa_scope::RestartableScopeHolder;
 use okinawa_scope_slots_tls::{
-    RecomposeScopeSlotGroupExt,
-    RecomposeScopeSlotsExt,
+    RestartableScopeSlotGroupExt,
+    RestartableScopeSlotsExt,
 };
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope_tls::RestartableScopeExt;
 use okinawa_slots::SlotGroup;
 
 #[test]
@@ -24,7 +24,7 @@ fn occurrence_returns_cached_values_and_retains_slots_and_calculation() {
     let seed = Rc::new(Cell::new(10));
     let input = Rc::new(Cell::new(0));
     let latest = Rc::new(RefCell::new(None));
-    let root = RecomposeScopeHolder::new_with_slots({
+    let root = RestartableScopeHolder::new_with_slots({
         let recomposer = recomposer.clone();
         let seed = seed.clone();
         let input = input.clone();
@@ -36,12 +36,13 @@ fn occurrence_returns_cached_values_and_retains_slots_and_calculation() {
             let captured_seed = seed.get();
             let reader = recomposer.clone();
             let mut executions = 0;
-            let result = slots.remember_called_recompose_scope(input.get(), move |input, slots| {
-                reader.dependency_event(DependencyEvent::Read(1));
-                executions += 1;
+            let result =
+                slots.remember_called_restartable_scope(input.get(), move |input, slots| {
+                    reader.dependency_event(DependencyEvent::Read(1));
+                    executions += 1;
 
-                (slots.remember(|| Rc::new(captured_seed)), input, executions)
-            });
+                    (slots.remember(|| Rc::new(captured_seed)), input, executions)
+                });
 
             *latest.borrow_mut() = Some(result);
         }
@@ -114,7 +115,7 @@ fn keys_replace_the_scope_while_input_changes_preserve_its_slot_lifetime() {
     let events = Rc::new(RefCell::new(Vec::new()));
     let executions = Rc::new(RefCell::new(Vec::new()));
     let latest = Rc::new(Cell::new(0));
-    let root = RecomposeScopeHolder::new_with_slots({
+    let root = RestartableScopeHolder::new_with_slots({
         let recomposer = recomposer.clone();
         let key = key.clone();
         let input = input.clone();
@@ -131,7 +132,7 @@ fn keys_replace_the_scope_while_input_changes_preserve_its_slot_lifetime() {
                 let events = events.clone();
                 let executions = executions.clone();
 
-                latest.set(slots.remember_called_recompose_scope_keyed(
+                latest.set(slots.remember_called_restartable_scope_keyed(
                     LifetimeKey(key),
                     input.get(),
                     move |input, slots| {
@@ -200,13 +201,14 @@ fn keys_replace_the_scope_while_input_changes_preserve_its_slot_lifetime() {
 }
 
 #[test]
-#[should_panic(expected = "no RecomposeScopeListener is installed")]
+#[should_panic(expected = "no ScopeListener is installed")]
 fn occurrence_requires_scope_tls() {
-    SlotGroup::new().enter(|slots| slots.remember_called_recompose_scope((), |(), _| ()));
+    SlotGroup::new().enter(|slots| slots.remember_called_restartable_scope((), |(), _| ()));
 }
 
 #[test]
-#[should_panic(expected = "no RecomposeScopeListener is installed")]
+#[should_panic(expected = "no ScopeListener is installed")]
 fn keyed_occurrence_requires_scope_tls() {
-    SlotGroup::new().enter(|slots| slots.remember_called_recompose_scope_keyed(1, (), |(), _| ()));
+    SlotGroup::new()
+        .enter(|slots| slots.remember_called_restartable_scope_keyed(1, (), |(), _| ()));
 }

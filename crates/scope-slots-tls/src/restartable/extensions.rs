@@ -1,10 +1,10 @@
-use okinawa_scope::RecomposeScopeHolder;
+use okinawa_scope::RestartableScopeHolder;
 use okinawa_slots::SlotGroupSession;
 use okinawa_tracked_slots::TrackedSlotGroup;
 use okinawa_tracked_slots_tls::TrackedSlotGroupExt;
 
 /// Opt-in construction of a scope owning one lifecycle-tracked slot group.
-pub trait RecomposeScopeSlotsExt<I, O>
+pub trait RestartableScopeSlotsExt<I, O>
 where
     I: Clone + PartialEq + 'static,
     O: Clone + PartialEq + 'static,
@@ -23,7 +23,7 @@ where
     fn new_with_slots(calculation: impl FnMut(I, &mut SlotGroupSession) -> O + 'static) -> Self;
 }
 
-impl<I, O> RecomposeScopeSlotsExt<I, O> for RecomposeScopeHolder<I, O>
+impl<I, O> RestartableScopeSlotsExt<I, O> for RestartableScopeHolder<I, O>
 where
     I: Clone + PartialEq + 'static,
     O: Clone + PartialEq + 'static,

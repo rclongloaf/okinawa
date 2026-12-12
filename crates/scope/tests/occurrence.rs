@@ -2,42 +2,80 @@ use std::cell::RefCell;
 
 use okinawa_scope::{
     CacheValidity,
-    ErasedRecomposeScopeHolder,
-    RecomposeScopeEvent,
-    RecomposeScopeHolder,
-    RecomposeScopeKey,
-    RecomposeScopeListener,
+    CachedScopeHolder,
+    RestartableScopeHolder,
+    ScopeEvent,
+    ScopeKey,
+    ScopeListener,
+    ScopeOccurrence,
 };
 
 #[derive(Debug, PartialEq)]
 enum Event {
     Occurred,
     Validated,
-    Scope(RecomposeScopeEvent),
+    Scope(ScopeEvent),
+}
+
+#[test]
+fn cached_scope_consumes_each_calculation_without_retaining_it() {
+    let scope = CachedScopeHolder::new();
+    let listener = Listener::default();
+    let first = String::from("first");
+    assert_eq!(
+        scope.call_with_listener(&listener, 1, move |_| first),
+        "first"
+    );
+    listener.0.take();
+
+    let discarded = std::rc::Rc::new(String::from("unused"));
+    let captured = discarded.clone();
+    assert_eq!(
+        scope.call_with_listener(&listener, 1, move |_| {
+            drop(captured);
+            panic!("cache hit ran the new calculation");
+        }),
+        "first"
+    );
+    assert_eq!(std::rc::Rc::strong_count(&discarded), 1);
+    assert_eq!(
+        listener.0.take(),
+        [
+            Event::Occurred,
+            Event::Validated,
+            Event::Scope(ScopeEvent::CacheReturned(scope.key())),
+        ]
+    );
+
+    let borrowed = String::from("next");
+    assert_eq!(
+        scope.call_with_listener(&listener, 2, |_| borrowed.clone()),
+        "next"
+    );
 }
 
 #[derive(Default)]
 struct Listener(RefCell<Vec<Event>>);
 
-impl RecomposeScopeListener for Listener {
-    fn on_scope_occurrence(&self, _: ErasedRecomposeScopeHolder) {
+impl ScopeListener for Listener {
+    fn on_scope_occurrence(&self, _: ScopeOccurrence) {
         self.0.borrow_mut().push(Event::Occurred);
     }
 
-    fn validate_scope(&self, _: &RecomposeScopeKey) -> CacheValidity {
+    fn validate_scope(&self, _: &ScopeKey) -> CacheValidity {
         self.0.borrow_mut().push(Event::Validated);
 
         CacheValidity::Valid
     }
 
-    fn on_scope_event(&self, event: RecomposeScopeEvent) {
+    fn on_scope_event(&self, event: ScopeEvent) {
         self.0.borrow_mut().push(Event::Scope(event));
     }
 }
 
 #[test]
 fn occurrence_reports_cached_uses_but_isolated_recomposition_does_not_occur_again() {
-    let scope = RecomposeScopeHolder::new(|input: u32| input * 2);
+    let scope = RestartableScopeHolder::new(|input: u32| input * 2);
     let key = scope.key();
     let listener = Listener::default();
 
@@ -46,12 +84,12 @@ fn occurrence_reports_cached_uses_but_isolated_recomposition_does_not_occur_agai
         listener.0.take(),
         [
             Event::Occurred,
-            Event::Scope(RecomposeScopeEvent::Opened(key.clone())),
-            Event::Scope(RecomposeScopeEvent::Closed {
+            Event::Scope(ScopeEvent::Opened(key.clone())),
+            Event::Scope(ScopeEvent::Closed {
                 key: key.clone(),
                 output_changed: true
             }),
-            Event::Scope(RecomposeScopeEvent::CacheReturned(key.clone())),
+            Event::Scope(ScopeEvent::CacheReturned(key.clone())),
         ]
     );
 
@@ -61,7 +99,7 @@ fn occurrence_reports_cached_uses_but_isolated_recomposition_does_not_occur_agai
         [
             Event::Occurred,
             Event::Validated,
-            Event::Scope(RecomposeScopeEvent::CacheReturned(key.clone())),
+            Event::Scope(ScopeEvent::CacheReturned(key.clone())),
         ]
     );
 
@@ -69,8 +107,8 @@ fn occurrence_reports_cached_uses_but_isolated_recomposition_does_not_occur_agai
     assert_eq!(
         listener.0.take(),
         [
-            Event::Scope(RecomposeScopeEvent::Opened(key.clone())),
-            Event::Scope(RecomposeScopeEvent::Closed {
+            Event::Scope(ScopeEvent::Opened(key.clone())),
+            Event::Scope(ScopeEvent::Closed {
                 key: key.clone(),
                 output_changed: false
             }),
@@ -82,12 +120,12 @@ fn occurrence_reports_cached_uses_but_isolated_recomposition_does_not_occur_agai
         listener.0.take(),
         [
             Event::Occurred,
-            Event::Scope(RecomposeScopeEvent::Opened(key.clone())),
-            Event::Scope(RecomposeScopeEvent::Closed {
+            Event::Scope(ScopeEvent::Opened(key.clone())),
+            Event::Scope(ScopeEvent::Closed {
                 key: key.clone(),
                 output_changed: true
             }),
-            Event::Scope(RecomposeScopeEvent::CacheReturned(key)),
+            Event::Scope(ScopeEvent::CacheReturned(key)),
         ]
     );
 }

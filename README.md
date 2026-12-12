@@ -19,14 +19,14 @@ use okinawa::prelude::*;
 #[context(Composable)]
 fn sum_lists(a: ScopedRcState<Vec<u32>, DefaultChannel>, b: ScopedRcState<Vec<u32>, DefaultChannel>) -> u32 {
     compose! {
-        let sum_a = scope { a.get().into_iter().sum::<u32>() };
-        let sum_b = scope { b.get().into_iter().sum::<u32>() };
+        let sum_a = restartable { a.get().into_iter().sum::<u32>() };
+        let sum_b = restartable { b.get().into_iter().sum::<u32>() };
         sum_a + sum_b
     }
 }
 ```
 
-Each `scope` caches its list's sum and recalculates it when that list changes. The enclosing scope reruns only when one of the sums changes. If you change a number in `a`, the enclosing scope adds the new sum of `a` to the cached sum of `b`. Reordering the elements of `a` gives the same sum, so the enclosing scope doesn't rerun.
+Each `restartable` caches its list's sum and recalculates it when that list changes. The enclosing scope reruns only when one of the sums changes. If you change a number in `a`, the enclosing scope adds the new sum of `a` to the cached sum of `b`. Reordering the elements of `a` gives the same sum, so the enclosing scope doesn't rerun.
 
 ## Starting the recomposer
 
@@ -225,9 +225,9 @@ fn document_editor(document_id: u32, text: String) -> Editor {
 
 Editing the same document keeps its draft and cursor. Opening another document initializes both from scratch. Returning to the first document also starts with a fresh draft and cursor. The line-number setting lives outside the block and survives document switches.
 
-## Isolating recomposition with `scope`
+## Isolating recomposition with `restartable`
 
-A call to a `#[context]` function runs in the current scope by default. Wrap the call in `scope { ... }` to let it recompose independently.
+A call to a `#[context]` function runs in the current scope by default. Wrap the call in `restartable { ... }` to let it recompose independently.
 
 A scope remembers its inputs and the result of its last run. If its inputs stay the same and no dependency change requires recomposition, the scope returns its last result.
 
@@ -235,8 +235,8 @@ A scope remembers its inputs and the result of its last run. If its inputs stay 
 #[context(Composable)]
 fn counter_pair() -> (Button, Button) {
     compose! {
-        let left = scope { call counter_button() };
-        let right = scope { call counter_button() };
+        let left = restartable { call counter_button() };
+        let right = restartable { call counter_button() };
         (left, right)
     }
 }
@@ -250,6 +250,37 @@ The recomposer looks for pending work from the root and visits sibling branches 
 - If both the parent and child need to run, the parent starts first. It recalculates the child when it calls it and gets the result in that same run.
 
 If both buttons are clicked before `recompose()`, the left scope runs first. Its new result schedules the enclosing scope, which recalculates the right scope when it reaches that call.
+
+### Reusing a calculation with `cached`
+
+A `cached` block can run only when its enclosing scope calls it. A `restartable` block can recompose independently. When its inputs and dependencies are unchanged, `cached` reuses its previous result and slots. When a state read inside `cached` changes, the recomposer schedules the nearest enclosing `restartable` scope. Each call to `cached` supplies a fresh `FnOnce` to run when the result needs to be recalculated.
+
+```rust
+use std::{cell::RefCell, rc::Rc};
+
+#[context(Composable)]
+fn affordable_count(budget: ScopedRcState<u32, DefaultChannel>) -> usize {
+    compose! {
+        let prices = cached {
+            let prices = remember [] { Rc::new(RefCell::new(Vec::new())) };
+            let budget = budget.get();
+            {
+                let mut entries = prices.borrow_mut();
+                entries.clear();
+                entries.extend([100, 200, 300].into_iter().filter(|&price| price <= budget));
+            }
+            prices
+        };
+        prices.borrow().len()
+    }
+}
+```
+
+`remember []` creates the list once. Each run uses `Vec::clear()` to keep the allocated capacity, refills the list, and returns an `Rc` to it. Raising the budget from `200` to `300` schedules the enclosing scope, which reads the new length, `3`.
+
+If you replace `cached` with `restartable` here, the inner block updates the list independently. Its previous and current results both point to the same list, so they compare equal. Recomposition therefore stops at the inner block, and the enclosing scope's result comes from the previous pass's cache. The count is still `2`.
+
+A changed result from a nested `restartable` invalidates the `cached` block and schedules the nearest enclosing `restartable`. Its recomposition reruns `cached` even if the block's inputs are unchanged. If the enclosing scope is already running, the recomposer checks pending nested scopes before returning the cached result. A changed result reruns `cached` during that same pass.
 
 ## Composing a node tree
 
@@ -273,7 +304,7 @@ fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, Default
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
         let output = call doubled(count);
-        scope { output.collect() }
+        restartable { output.collect() }
     }
 }
 ```
@@ -616,7 +647,7 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
         let text_size = remember [] { ScopedRcState::<_, DefaultChannel>::new(16_u32) };
         let label = remember [] { ScopedNode::new_uninitialized() };
         provide { LiveTextSize: text_size.clone() } {
-            scope { label.set_value(call text_size_label()) }
+            restartable { label.set_value(call text_size_label()) }
         };
         let button = Button::new("A+".to_owned(), move || {
             text_size.set(text_size.get() + 1);
@@ -630,7 +661,7 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
 
 ## Typed context for nested calls
 
-List the keys the function receives in `#[context]`. Use `Slots` for operations such as `scope` and `remember`, and `Providers` for the provider map. Here `greeting` reads the locale through `#Providers`. The `Locale` key defines the Rust type of its value, and `call greeting()` forwards the caller's provider map.
+List the keys the function receives in `#[context]`. Use `Slots` for operations such as `restartable` and `remember`, and `Providers` for the provider map. Here `greeting` reads the locale through `#Providers`. The `Locale` key defines the Rust type of its value, and `call greeting()` forwards the caller's provider map.
 
 ```rust
 use okinawa::Providers;
@@ -744,14 +775,14 @@ use okinawa::prelude::*;
 #[context(Composable)]
 fn sum_lists(a: ScopedRcState<Vec<u32>, DefaultChannel>, b: ScopedRcState<Vec<u32>, DefaultChannel>) -> u32 {
     compose! {
-        let sum_a = scope { a.get().into_iter().sum::<u32>() };
-        let sum_b = scope { b.get().into_iter().sum::<u32>() };
+        let sum_a = restartable { a.get().into_iter().sum::<u32>() };
+        let sum_b = restartable { b.get().into_iter().sum::<u32>() };
         sum_a + sum_b
     }
 }
 ```
 
-Каждый `scope` кэширует сумму своего списка и пересчитывает её при изменении этого списка. Внешний `scope` выполняется повторно только при изменении хотя бы одной из сумм. Если поменять одно число в `a`, внешний `scope` сложит новую сумму `a` с сохранённой суммой `b`. Перестановка элементов `a` даёт ту же сумму, поэтому внешний `scope` не пересчитывается.
+Каждый `restartable` кэширует сумму своего списка и пересчитывает её при изменении этого списка. Внешний `restartable` выполняется повторно только при изменении хотя бы одной из сумм. Если поменять одно число в `a`, внешний `restartable` сложит новую сумму `a` с сохранённой суммой `b`. Перестановка элементов `a` даёт ту же сумму, поэтому внешний `restartable` не пересчитывается.
 
 ## Запуск рекомпозера
 
@@ -950,9 +981,9 @@ fn document_editor(document_id: u32, text: String) -> Editor {
 
 При редактировании одного документа черновик и позиция курсора сохраняются. При открытии другого документа оба значения создаются заново. Возврат к первому документу тоже создаёт свежий черновик и сбрасывает курсор. Настройка показа номеров строк хранится за пределами блока и сохраняется при переключении документов.
 
-## Изоляция рекомпозиции с `scope`
+## Изоляция рекомпозиции с `restartable`
 
-Вызов функции с `#[context]` по умолчанию выполняется в текущем скоупе. Чтобы функция могла пересчитываться отдельно, оберните её вызов в `scope { ... }`.
+Вызов функции с `#[context]` по умолчанию выполняется в текущем скоупе. Чтобы функция могла пересчитываться отдельно, оберните её вызов в `restartable { ... }`.
 
 Скоуп запоминает входные значения и результат последнего вычисления. Если входные значения не изменились и скоуп не требует рекомпозиции из-за изменения зависимости, он возвращает свой последний результат.
 
@@ -960,8 +991,8 @@ fn document_editor(document_id: u32, text: String) -> Editor {
 #[context(Composable)]
 fn counter_pair() -> (Button, Button) {
     compose! {
-        let left = scope { call counter_button() };
-        let right = scope { call counter_button() };
+        let left = restartable { call counter_button() };
+        let right = restartable { call counter_button() };
         (left, right)
     }
 }
@@ -975,6 +1006,37 @@ fn counter_pair() -> (Button, Button) {
 - Если пересчёта ждут и родитель, и ребёнок, первым запускается родитель. Он пересчитывает дочерний скоуп в момент вызова и сразу получает его результат.
 
 Если нажать обе кнопки до `recompose()`, первым пересчитается левый скоуп. Его новый результат поставит в очередь внешний скоуп, который пересчитает правый, когда дойдёт до его вызова.
+
+### Повторное использование результата с `cached`
+
+В отличие от `restartable`, блок `cached` не пересчитывается самостоятельно. Пока входные данные и зависимости остаются прежними, `cached` переиспользует результат и слоты. Если меняется стейт, прочитанный внутри `cached`, рекомпозер ставит в очередь ближайший внешний `restartable`. Каждый вызов `cached` передаёт новое замыкание `FnOnce` для пересчёта результата.
+
+```rust
+use std::{cell::RefCell, rc::Rc};
+
+#[context(Composable)]
+fn affordable_count(budget: ScopedRcState<u32, DefaultChannel>) -> usize {
+    compose! {
+        let prices = cached {
+            let prices = remember [] { Rc::new(RefCell::new(Vec::new())) };
+            let budget = budget.get();
+            {
+                let mut entries = prices.borrow_mut();
+                entries.clear();
+                entries.extend([100, 200, 300].into_iter().filter(|&price| price <= budget));
+            }
+            prices
+        };
+        prices.borrow().len()
+    }
+}
+```
+
+`remember []` создаёт список один раз. При каждом пересчёте блок очищает его через `Vec::clear()`, чтобы сохранить выделенную ёмкость, затем заполняет список заново и возвращает `Rc` на него. Если увеличить бюджет с `200` до `300`, рекомпозер запустит внешний скоуп, и он прочитает новую длину списка, `3`.
+
+Если здесь поставить `restartable`, внутренний блок обновит список самостоятельно. Старый и новый результаты указывают на один и тот же список и при сравнении оказываются равны. Поэтому рекомпозиция заканчивается на внутреннем блоке, а результат внешнего скоупа берётся из кэша прошлого прохода. В нём по-прежнему `2`.
+
+Изменение результата вложенного `restartable` делает кэш блока `cached` неактуальным и ставит в очередь ближайший внешний `restartable`. При его рекомпозиции блок `cached` выполняется заново даже при тех же входных данных. Если внешний скоуп уже выполняется, рекомпозер проверяет вложенные скоупы, ожидающие пересчёта, перед возвратом результата из кэша. Если один из результатов изменился, `cached` пересчитывается в этом же проходе.
 
 ## Композиция дерева нод
 
@@ -998,7 +1060,7 @@ fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, Default
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
         let output = call doubled(count);
-        scope { output.collect() }
+        restartable { output.collect() }
     }
 }
 ```
@@ -1341,7 +1403,7 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
         let text_size = remember [] { ScopedRcState::<_, DefaultChannel>::new(16_u32) };
         let label = remember [] { ScopedNode::new_uninitialized() };
         provide { LiveTextSize: text_size.clone() } {
-            scope { label.set_value(call text_size_label()) }
+            restartable { label.set_value(call text_size_label()) }
         };
         let button = Button::new("A+".to_owned(), move || {
             text_size.set(text_size.get() + 1);
@@ -1355,7 +1417,7 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
 
 ## Типизированный контекст для вложенных вызовов
 
-Перечислите в `#[context]` ключи, которые получает функция. Для операций `scope` и `remember` нужны `Slots`, а для карты провайдеров — `Providers`. Здесь `greeting` читает локаль через `#Providers`. Ключ `Locale` задаёт Rust-тип значения. При вызове `call greeting()` функция получает провайдеры из вызывающей композиции.
+Перечислите в `#[context]` ключи, которые получает функция. Для операций `restartable` и `remember` нужны `Slots`, а для карты провайдеров — `Providers`. Здесь `greeting` читает локаль через `#Providers`. Ключ `Locale` задаёт Rust-тип значения. При вызове `call greeting()` функция получает провайдеры из вызывающей композиции.
 
 ```rust
 use okinawa::Providers;

@@ -40,8 +40,8 @@ fn sum_lists(
     b: ScopedRcState<Vec<u32>, DefaultChannel>,
 ) -> u32 {
     compose! {
-        let sum_a = scope { a.get().into_iter().sum::<u32>() };
-        let sum_b = scope { b.get().into_iter().sum::<u32>() };
+        let sum_a = restartable { a.get().into_iter().sum::<u32>() };
+        let sum_b = restartable { b.get().into_iter().sum::<u32>() };
         sum_a + sum_b
     }
 }
@@ -88,7 +88,7 @@ fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, Default
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
         let output = call doubled(count);
-        scope { output.collect() }
+        restartable { output.collect() }
     }
 }
 

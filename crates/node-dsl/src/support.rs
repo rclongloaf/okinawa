@@ -3,7 +3,7 @@ use okinawa_node_tls::{
     ScopedNodeValue,
 };
 use okinawa_rc_state_tls::RcStateChannel;
-use okinawa_scope_slots_tls::RecomposeScopeSlotGroupExt;
+use okinawa_scope_slots_tls::RestartableScopeSlotGroupExt;
 use okinawa_slots::SlotGroupSession;
 #[doc(hidden)]
 pub use otaru_protocol as __protocol;
@@ -20,7 +20,7 @@ where
     T: Clone + PartialEq + 'static,
     K: RcStateChannel,
 {
-    slots.remember_called_recompose_scope(input, move |input, slots| {
+    slots.remember_called_restartable_scope(input, move |input, slots| {
         let output = slots.remember(ScopedNode::new_uninitialized);
         let value = calculation(input, slots);
 
@@ -46,7 +46,7 @@ where
     K: RcStateChannel,
     R: Clone + PartialEq + 'static,
 {
-    slots.remember_called_recompose_scope(input, move |input, slots| {
+    slots.remember_called_restartable_scope(input, move |input, slots| {
         let output = slots.remember(ScopedNode::new_uninitialized);
         let (value, result) = calculation(input, slots);
 

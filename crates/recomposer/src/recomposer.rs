@@ -20,12 +20,13 @@ use okinawa_lifecycle::{
 use okinawa_lifecycle_tls::with_lifecycle_occurrence_listener;
 use okinawa_scope::{
     CacheValidity,
-    ErasedRecomposeScopeHolder,
-    RecomposeScopeEvent,
-    RecomposeScopeKey,
-    RecomposeScopeListener,
+    ErasedRestartableScopeHolder,
+    ScopeEvent,
+    ScopeKey,
+    ScopeListener,
+    ScopeOccurrence,
 };
-use okinawa_scope_tls::with_recompose_scope_listener;
+use okinawa_scope_tls::with_scope_listener;
 
 use crate::LifecycleBatch;
 
@@ -54,14 +55,9 @@ where
     poisoned: bool,
     disposed: bool,
     dispatching_lifecycle: bool,
-    root_scope: Option<RecomposeScopeKey>,
+    root_scope: Option<ScopeKey>,
     root_output_initialized: bool,
-    graph: InvalidationGraph<
-        RecomposeScopeKey,
-        LifecycleObserverHolder,
-        D,
-        ErasedRecomposeScopeHolder,
-    >,
+    graph: InvalidationGraph<ScopeKey, LifecycleObserverHolder, D, ErasedRestartableScopeHolder>,
     lifecycle: LifecycleBatch,
 }
 
@@ -92,12 +88,20 @@ where
         }
     }
 
-    fn record_scope_occurrence(&mut self, scope: ErasedRecomposeScopeHolder) {
-        let key = scope.key();
-        let occurrence = self.graph.record_scope_occurrence(key.clone(), scope);
-
-        if occurrence.parent.is_none() {
-            self.root_scope = Some(key);
+    fn record_scope_occurrence(&mut self, scope: ScopeOccurrence) {
+        match scope {
+            ScopeOccurrence::Restartable(driver) => {
+                let key = driver.key();
+                let occurrence = self
+                    .graph
+                    .record_restartable_occurrence(key.clone(), driver);
+                if occurrence.parent.is_none() {
+                    self.root_scope = Some(key);
+                }
+            }
+            ScopeOccurrence::Cached(key) => {
+                self.graph.record_cached_occurrence(key);
+            }
         }
     }
 
@@ -109,11 +113,11 @@ where
         }
     }
 
-    fn open_scope(&mut self, key: RecomposeScopeKey) {
+    fn open_scope(&mut self, key: ScopeKey) {
         self.graph.open_scope(key);
     }
 
-    fn close_scope(&mut self, key: &RecomposeScopeKey, output_changed: bool) {
+    fn close_scope(&mut self, key: &ScopeKey, output_changed: bool) {
         let is_root = self.root_scope.as_ref() == Some(key);
 
         if is_root && self.root_output_initialized && output_changed {
@@ -145,7 +149,7 @@ where
         }
     }
 
-    fn mark_scope_resolved(&mut self, key: &RecomposeScopeKey) {
+    fn mark_scope_resolved(&mut self, key: &ScopeKey) {
         self.graph.mark_scope_resolved(key);
     }
 
@@ -153,15 +157,15 @@ where
         self.graph.invalidate(dependency);
     }
 
-    fn driver(&self, key: &RecomposeScopeKey) -> Option<ErasedRecomposeScopeHolder> {
+    fn driver(&self, key: &ScopeKey) -> Option<ErasedRestartableScopeHolder> {
         self.graph.driver(key)
     }
 
-    fn next_pending(&self) -> Option<RecomposeScopeKey> {
+    fn next_pending(&self) -> Option<ScopeKey> {
         self.graph.next_pending()
     }
 
-    fn cache_status(&self, key: &RecomposeScopeKey) -> CacheStatus<RecomposeScopeKey> {
+    fn cache_status(&self, key: &ScopeKey) -> CacheStatus<ScopeKey> {
         self.graph.cache_status(key)
     }
 
@@ -192,7 +196,7 @@ where
 
     fn cleanup_removed_nodes(
         &mut self,
-        removed: Vec<OccurrenceKey<RecomposeScopeKey, LifecycleObserverHolder>>,
+        removed: Vec<OccurrenceKey<ScopeKey, LifecycleObserverHolder>>,
     ) {
         for occurrence in removed {
             if let OccurrenceKey::Leaf(observer) = occurrence {
@@ -272,7 +276,7 @@ where
         }
     }
 
-    fn validate_cached(&self, key: &RecomposeScopeKey) -> CacheValidity {
+    fn validate_cached(&self, key: &ScopeKey) -> CacheValidity {
         loop {
             let candidate = match self.core.borrow().cache_status(key) {
                 CacheStatus::Valid => return CacheValidity::Valid,
@@ -392,7 +396,7 @@ where
 
     /// Runs this recomposer's non-retained initial body exactly once.
     ///
-    /// The body must call exactly one root recompose scope. That scope owns or
+    /// The body must call exactly one root restartable scope. That scope owns or
     /// borrows any root storage/lifecycle values it needs; every other scope or
     /// lifecycle occurrence must be produced below it. Later work is driven
     /// exclusively by the retained scope graph.
@@ -429,7 +433,7 @@ where
                     .has_root()
                 {
                     panic!(
-                        "okinawa_recomposer.contract: initial body produced no root recompose scope occurrence"
+                        "okinawa_recomposer.contract: initial body produced no root restartable scope occurrence"
                     );
                 }
 
@@ -468,12 +472,12 @@ where
     }
 
     fn with_recomposer_listeners<R>(&self, body: impl FnOnce() -> R) -> R {
-        let scope_listener: Rc<dyn RecomposeScopeListener> =
+        let scope_listener: Rc<dyn ScopeListener> =
             Rc::new(RecomposerScopeListener::new(self.clone()));
         let lifecycle_listener: Rc<dyn LifecycleOccurrenceListener> =
             Rc::new(RecomposerLifecycleOccurrenceListener::new(self.clone()));
 
-        with_recompose_scope_listener(scope_listener, || {
+        with_scope_listener(scope_listener, || {
             with_lifecycle_occurrence_listener(lifecycle_listener, body)
         })
     }
@@ -499,11 +503,11 @@ where
     }
 }
 
-impl<D> RecomposeScopeListener for RecomposerScopeListener<D>
+impl<D> ScopeListener for RecomposerScopeListener<D>
 where
     D: ExternalDependency,
 {
-    fn on_scope_occurrence(&self, scope: ErasedRecomposeScopeHolder) {
+    fn on_scope_occurrence(&self, scope: ScopeOccurrence) {
         self.recomposer.assert_usable();
 
         let mut core = self.recomposer.core.borrow_mut();
@@ -511,16 +515,16 @@ where
         core.record_scope_occurrence(scope);
     }
 
-    fn validate_scope(&self, key: &RecomposeScopeKey) -> CacheValidity {
+    fn validate_scope(&self, key: &ScopeKey) -> CacheValidity {
         self.recomposer.validate_cached(key)
     }
 
-    fn on_scope_event(&self, event: RecomposeScopeEvent) {
+    fn on_scope_event(&self, event: ScopeEvent) {
         match event {
-            RecomposeScopeEvent::Opened(key) => {
+            ScopeEvent::Opened(key) => {
                 self.recomposer.core.borrow_mut().open_scope(key);
             }
-            RecomposeScopeEvent::Closed {
+            ScopeEvent::Closed {
                 key,
                 output_changed,
             } => {
@@ -529,7 +533,7 @@ where
                     .borrow_mut()
                     .close_scope(&key, output_changed);
             }
-            RecomposeScopeEvent::CacheReturned(key) => {
+            ScopeEvent::CacheReturned(key) => {
                 self.recomposer.core.borrow_mut().mark_scope_resolved(&key);
             }
         }

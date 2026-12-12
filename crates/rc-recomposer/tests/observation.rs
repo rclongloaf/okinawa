@@ -25,15 +25,15 @@ use okinawa_rc_state_tls::{
     RcStateChannel,
     RcStateExt,
 };
-use okinawa_scope::RecomposeScopeHolder;
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope::RestartableScopeHolder;
+use okinawa_scope_tls::RestartableScopeExt;
 
 fn observing(state: &RcState<u32>) -> (RcRecomposer, Rc<Cell<u32>>) {
     let recomposer = RcRecomposer::new();
     let output = Rc::new(Cell::new(0));
     let observed = output.clone();
     let state = state.clone();
-    let root = RecomposeScopeHolder::new(move |()| observed.set(state.get::<RcChannel>()));
+    let root = RestartableScopeHolder::new(move |()| observed.set(state.get::<RcChannel>()));
 
     recomposer.run_initial(|| root.call(()));
 

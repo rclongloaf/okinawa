@@ -12,8 +12,8 @@ use okinawa_rc_state_tls::{
     RcStateChannel,
     ScopedRcState,
 };
-use okinawa_scope::RecomposeScopeHolder;
-use okinawa_scope_tls::RecomposeScopeExt;
+use okinawa_scope::RestartableScopeHolder;
+use okinawa_scope_tls::RestartableScopeExt;
 use okinawa_slots::SlotGroup;
 use okinawa_tracked_slots::TrackedSlotGroup;
 use okinawa_tracked_slots_tls::TrackedSlotGroupExt;
@@ -33,7 +33,7 @@ fn owning_occurrence_passes_raw_slots_into_a_cached_child_and_cleans_them_when_o
     let executions = runs.clone();
     let weak_value = Rc::new(RefCell::new(None));
     let recorded_weak = weak_value.clone();
-    let child = RecomposeScopeHolder::new(move |group: SlotGroup| {
+    let child = RestartableScopeHolder::new(move |group: SlotGroup| {
         executions.set(executions.get() + 1);
 
         group.enter(|slots| {
@@ -47,7 +47,7 @@ fn owning_occurrence_passes_raw_slots_into_a_cached_child_and_cleans_them_when_o
     let owner = TrackedSlotGroup::new();
     let retained_raw = Rc::new(RefCell::new(None));
     let recorded_raw = retained_raw.clone();
-    let root = RecomposeScopeHolder::new(move |()| {
+    let root = RestartableScopeHolder::new(move |()| {
         frame.get();
 
         if visible.get() {

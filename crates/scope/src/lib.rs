@@ -1,17 +1,20 @@
-//! Memoized recompose scopes with explicit listener injection.
+//! Cached and independently restartable computation scopes.
 
 #![forbid(unsafe_code)]
 
-mod erased;
-mod key;
-mod listener;
-mod scope;
+mod cached;
+mod common;
+mod restartable;
 
-pub use erased::ErasedRecomposeScopeHolder;
-pub use key::RecomposeScopeKey;
-pub use listener::{
+pub use cached::CachedScopeHolder;
+pub use common::{
     CacheValidity,
-    RecomposeScopeEvent,
-    RecomposeScopeListener,
+    ScopeEvent,
+    ScopeKey,
+    ScopeListener,
+    ScopeOccurrence,
 };
-pub use scope::RecomposeScopeHolder;
+pub use restartable::{
+    ErasedRestartableScopeHolder,
+    RestartableScopeHolder,
+};

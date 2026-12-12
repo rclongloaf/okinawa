@@ -41,9 +41,9 @@ macro_rules! __fixture_split_context {
 #[context(support = ::renamed::__context_support, facade = crate::extension_context, Slots)]
 pub fn app(offset: u32) -> u32 {
     custom_dsl! {
-        scope {
+        restartable {
             call show(ctx(Locale + Slots) |index| {
-                scope {
+                restartable {
                     plus_one { call caption(index + offset) }
                 }
             })
@@ -87,7 +87,7 @@ mod tests {
                     }, {
                         let original = remember all { #super::Locale.len() };
                         let overridden = with_context { super::Locale: "fr-CA" } {
-                            scope { #super::Locale.len() }
+                            restartable { #super::Locale.len() }
                         };
                         (original, overridden, #super::Locale.len())
                     })
@@ -110,7 +110,7 @@ mod tests {
                             super::ExtraSlots: extra,
                             super::Locale: "en"
                         }, {
-                            scope {
+                            restartable {
                                 split_context {
                                     (#super::ExtraSlots.remember(|| 10), #super::Locale.len())
                                 } {
@@ -174,7 +174,7 @@ macro_rules! __fixture_inline_scope {
 #[context()]
 pub fn app_without_slots(value: u32) -> u32 {
     extension_macros::inline_scope! {
-        scope { plus_one { value } }
+        restartable { plus_one { value } }
     }
 }
 

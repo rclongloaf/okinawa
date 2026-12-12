@@ -5,15 +5,13 @@ use std::hash::{
 };
 use std::rc::Rc;
 
-use crate::key::RecomposeScopeKey;
-use crate::listener::RecomposeScopeListener;
+use crate::{
+    ScopeKey,
+    ScopeListener,
+};
 
-pub(crate) trait ErasedRecomposeScope: 'static {
-    fn recompose_with_listener(
-        &self,
-        key: RecomposeScopeKey,
-        listener: &dyn RecomposeScopeListener,
-    );
+pub(crate) trait ErasedRestartableScope: 'static {
+    fn recompose_with_listener(&self, key: ScopeKey, listener: &dyn ScopeListener);
 }
 
 /// A type-erased holder passed across the object-safe listener boundary.
@@ -21,51 +19,51 @@ pub(crate) trait ErasedRecomposeScope: 'static {
 /// It retains the original scope allocation, compares by allocation identity,
 /// and exposes only the operation required by an external recomposer adapter.
 #[derive(Clone)]
-pub struct ErasedRecomposeScopeHolder {
-    key: RecomposeScopeKey,
-    scope: Rc<dyn ErasedRecomposeScope>,
+pub struct ErasedRestartableScopeHolder {
+    key: ScopeKey,
+    scope: Rc<dyn ErasedRestartableScope>,
 }
 
-impl ErasedRecomposeScopeHolder {
+impl ErasedRestartableScopeHolder {
     pub(crate) fn from_allocation<T>(scope: Rc<T>) -> Self
     where
-        T: ErasedRecomposeScope,
+        T: ErasedRestartableScope,
     {
         Self {
-            key: RecomposeScopeKey::from_allocation(scope.clone()),
+            key: ScopeKey::from_allocation(scope.clone()),
             scope,
         }
     }
 
-    pub fn key(&self) -> RecomposeScopeKey {
+    pub fn key(&self) -> ScopeKey {
         self.key.clone()
     }
 
     /// Recomputes the retained scope using its last input.
-    pub fn recompose_with_listener(&self, listener: &dyn RecomposeScopeListener) {
+    pub fn recompose_with_listener(&self, listener: &dyn ScopeListener) {
         self.scope
             .recompose_with_listener(self.key.clone(), listener)
     }
 }
 
-impl PartialEq for ErasedRecomposeScopeHolder {
+impl PartialEq for ErasedRestartableScopeHolder {
     fn eq(&self, other: &Self) -> bool {
         self.key == other.key
     }
 }
 
-impl Eq for ErasedRecomposeScopeHolder {}
+impl Eq for ErasedRestartableScopeHolder {}
 
-impl Hash for ErasedRecomposeScopeHolder {
+impl Hash for ErasedRestartableScopeHolder {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.key.hash(state);
     }
 }
 
-impl fmt::Debug for ErasedRecomposeScopeHolder {
+impl fmt::Debug for ErasedRestartableScopeHolder {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
-            .debug_tuple("ErasedRecomposeScopeHolder")
+            .debug_tuple("ErasedRestartableScopeHolder")
             .field(&self.key)
             .finish()
     }

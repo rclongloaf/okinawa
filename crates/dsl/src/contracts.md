@@ -25,7 +25,7 @@ Explicit scope inputs also reject hidden captures:
 use okinawa_dsl::{Composable, context};
 #[context(Composable)]
 fn omitted(value: u32) -> u32 {
-    compose! { scope () { value } }
+    compose! { restartable () { value } }
 }
 ```
 
@@ -35,7 +35,7 @@ A borrowed value cannot escape into the retained scope input:
 use okinawa_dsl::{Composable, context};
 #[context(Composable)]
 fn borrowed(value: &str) -> usize {
-    compose! { scope { value.len() } }
+    compose! { restartable { value.len() } }
 }
 ```
 
@@ -45,7 +45,7 @@ Unknown macros require an explicit capture/input form:
 use okinawa_dsl::{Composable, context};
 #[context(Composable)]
 fn opaque(value: u32) -> String {
-    compose! { scope { format!("{value}") } }
+    compose! { restartable { format!("{value}") } }
 }
 ```
 
@@ -78,7 +78,7 @@ Automatic inputs cannot silently redirect mutations to cloned locals:
 use okinawa_dsl::{Composable, context};
 #[context(Composable)]
 fn mutation(mut value: u32) {
-    compose! { scope { value += 1; } }
+    compose! { restartable { value += 1; } }
 }
 ```
 
@@ -102,7 +102,7 @@ Control transfers across generated callbacks are rejected:
 use okinawa_dsl::{Composable, context};
 #[context(Composable)]
 fn early() -> u32 {
-    compose! { scope { return 1; } }
+    compose! { restartable { return 1; } }
 }
 ```
 
@@ -111,7 +111,7 @@ A recomposition boundary requires the Slots context key:
 ```compile_fail
 use okinawa_dsl::compose;
 fn missing_slots() {
-    compose!(context {}, { scope { 1 } });
+    compose!(context {}, { restartable { 1 } });
 }
 ```
 

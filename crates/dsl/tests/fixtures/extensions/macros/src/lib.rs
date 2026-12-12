@@ -164,7 +164,7 @@ impl PrefixPlugin for InlineScope {
         true
     }
     fn keyword(&self) -> &'static str {
-        "scope"
+        "restartable"
     }
 
     fn parse(
@@ -188,7 +188,7 @@ impl PrefixPlugin for InlineScope {
 
 fn inline_scope_engine() -> Result<Engine> {
     let mut engine = engine()?;
-    let scope = okinawa_dsl_standard::installed_plugins(&engine)?.scope;
+    let scope = okinawa_dsl_standard::installed_plugins(&engine)?.restartable;
     engine.replace_prefix(scope, InlineScope)?;
     Ok(engine)
 }

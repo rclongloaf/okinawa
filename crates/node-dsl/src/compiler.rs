@@ -91,7 +91,7 @@ impl PrefixPlugin for Node {
         lower_boundary(
             operation,
             cx,
-            &parse_quote!(#scope::__okinawa_scope_plugin),
+            &parse_quote!(#scope::__okinawa_scope_boundary),
             &parse_quote!(#runtime::#callee),
             |cx, body| {
                 let payload = match self.kind {

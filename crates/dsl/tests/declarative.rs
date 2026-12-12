@@ -166,7 +166,7 @@ fn scope_owned_nodes_update_the_collector_without_reexecuting_ancestors() {
                     [value, leaf_calls, branch_calls, latest, collector_calls], {
                     let node = call branch(value.clone(), leaf_calls.clone(), branch_calls.clone());
                     *output.borrow_mut() = Some(node.clone());
-                    scope {
+                    restartable {
                         collector_calls.increment();
                         *latest.borrow_mut() = node.collect();
                     }
@@ -240,7 +240,7 @@ fn collector_tracks_optional_leaves_and_changes_to_intermediate_children() {
                 compose!(context { Providers: &providers, Slots: slots },
                     [selection, value, root_calls, latest], {
                     let root = call conditional_tree(selection.clone(), value.clone(), root_calls.clone());
-                    scope {
+                    restartable {
                         *latest.borrow_mut() = root.collect();
                     }
                 });
@@ -323,7 +323,7 @@ fn ordered_children(
             let label = emit call output_item_with_next(49);
             let last = call output_item(label);
             let label = emit { (last, label + 1) };
-            emit scope { call output_item(label) };
+            emit restartable { call output_item(label) };
         }
     }
 }
@@ -413,7 +413,7 @@ fn block_sum(first: u32, second: u32, calls: Counter) -> u32 {
             Rc::new(second)
         };
 
-        scope {
+        restartable {
             calls.increment();
             let first = on_value.call(second);
 
@@ -425,7 +425,7 @@ fn block_sum(first: u32, second: u32, calls: Counter) -> u32 {
 #[context(Providers + Slots)]
 fn explicit_scope(value: u32) -> String {
     compose! {
-        scope (current = value) { format!("{current}") }
+        restartable (current = value) { format!("{current}") }
     }
 }
 
@@ -445,7 +445,7 @@ fn automatic_and_explicit_inputs_use_current_values_and_preserve_callback_identi
                 let providers = slots.remember(ProviderMap::new);
                 latest.set(block_sum(input.get(), 2, calls.clone(), &providers, slots));
                 let text = compose!(context { Providers: &providers, Slots: slots }, {
-                    scope (value = input.get()) { call explicit_scope(value) }
+                    restartable (value = input.get()) { call explicit_scope(value) }
                 });
                 assert_eq!(text, input.get().to_string());
             });
@@ -638,8 +638,8 @@ impl ProviderKey for ProvidedState {
 fn read_provided_state(state: State, sibling_runs: Counter) -> u32 {
     compose! {
         provide { ProvidedState: state } {
-            scope { sibling_runs.increment() };
-            scope { #Providers.binding::<ProvidedState>().get() }
+            restartable { sibling_runs.increment() };
+            restartable { #Providers.binding::<ProvidedState>().get() }
         }
     }
 }
@@ -824,7 +824,7 @@ fn additional_node_results_invalidate_only_when_the_independent_result_changes()
                     [value, leaf_calls, branch_calls, latest], {
                     let node =
                         call described_branch(value.clone(), leaf_calls.clone(), branch_calls.clone());
-                    scope {
+                    restartable {
                         *latest.borrow_mut() = node.collect();
                     }
                 });
@@ -903,6 +903,124 @@ impl PartialEq for Lifetimes {
 }
 
 struct Observer(u32, Lifetimes);
+
+#[derive(Clone)]
+struct CachedResult(u32);
+
+#[test]
+fn cached_scopes_route_invalidations_and_validate_restartable_descendants() {
+    let trigger = State::new(0);
+    let direct = State::new(10);
+    let nested = State::new(2);
+    let shown = State::new(1);
+    let root_calls = Counter::new();
+    let owner_calls = Counter::new();
+    let outer_calls = Counter::new();
+    let inner_calls = Counter::new();
+    let nested_calls = Counter::new();
+    let latest = Counter::new();
+    let events = Lifetimes(Rc::new(RefCell::new(Vec::new())));
+    let composition = {
+        let trigger = trigger.clone();
+        let direct = direct.clone();
+        let nested = nested.clone();
+        let shown = shown.clone();
+        let root_calls = root_calls.clone();
+        let owner_calls = owner_calls.clone();
+        let outer_calls = outer_calls.clone();
+        let inner_calls = inner_calls.clone();
+        let nested_calls = nested_calls.clone();
+        let latest = latest.clone();
+        let events = events.clone();
+        let root_slots = TrackedSlotGroup::new();
+        move || {
+            root_slots.enter(|slots| {
+                root_calls.increment();
+                compose!(context { Slots: slots },
+                    [trigger, direct, nested, shown, owner_calls, outer_calls, inner_calls,
+                        nested_calls, latest, events], {
+                    restartable {
+                        owner_calls.increment();
+                        let _ = trigger.get();
+                        if shown.get() != 0 {
+                            let result = cached {
+                                outer_calls.increment();
+                                cached {
+                                    inner_calls.increment();
+                                    lifecycle [] {
+                                        let id = 1;
+                                        Observer(id, events)
+                                    };
+                                    let local = direct.get();
+                                    let child = restartable {
+                                        nested_calls.increment();
+                                        nested.get() / 2
+                                    };
+                                    CachedResult(local + child)
+                                }
+                            };
+                            latest.0.set(result.0);
+                        }
+                    }
+                });
+            });
+        }
+    };
+
+    let counts = || {
+        (
+            root_calls.get(),
+            owner_calls.get(),
+            outer_calls.get(),
+            inner_calls.get(),
+            nested_calls.get(),
+        )
+    };
+    RcRecomposer::<Events>::start_with_observation(composition, |recomposer, ()| {
+        assert_eq!(latest.get(), 11);
+        assert_eq!(counts(), (1, 1, 1, 1, 1));
+        assert_eq!(&*events.0.borrow(), &[(true, 1)]);
+
+        trigger.set(1);
+        nested.set(3);
+        recomposer.recompose();
+        assert_eq!(latest.get(), 11);
+        assert_eq!(counts(), (1, 2, 1, 1, 2));
+        assert_eq!(&*events.0.borrow(), &[(true, 1)]);
+
+        trigger.set(2);
+        nested.set(4);
+        recomposer.recompose();
+        assert_eq!(latest.get(), 12);
+        assert_eq!(counts(), (1, 3, 2, 2, 3));
+        assert_eq!(&*events.0.borrow(), &[(true, 1)]);
+
+        direct.set(20);
+        recomposer.recompose();
+        assert_eq!(latest.get(), 22);
+        assert_eq!(counts(), (1, 4, 3, 3, 3));
+
+        nested.set(6);
+        recomposer.recompose();
+        assert_eq!(latest.get(), 23);
+        assert_eq!(counts(), (1, 5, 4, 4, 4));
+        assert_eq!(&*events.0.borrow(), &[(true, 1)]);
+
+        shown.set(0);
+        recomposer.recompose();
+        assert_eq!(&*events.0.borrow(), &[(true, 1), (false, 1)]);
+        direct.set(30);
+        nested.set(8);
+        recomposer.recompose();
+        assert_eq!(counts(), (1, 6, 4, 4, 4));
+
+        shown.set(1);
+        recomposer.recompose();
+        assert_eq!(latest.get(), 34);
+        assert_eq!(counts(), (1, 7, 5, 5, 5));
+        assert_eq!(&*events.0.borrow(), &[(true, 1), (false, 1), (true, 1)]);
+    });
+}
 
 #[context(Providers + Slots)]
 fn keyed_observers(key: u32, initial: u32, events: Lifetimes, constructors: Counter) {
@@ -1002,7 +1120,7 @@ fn lifetime_tree(visible: bool, key: u32, events: Lifetimes) {
     compose! {
         if visible {
             reset(key) {
-                scope { call participant(key, events) };
+                restartable { call participant(key, events) };
             }
         }
     }
@@ -1101,7 +1219,7 @@ fn call_arguments_run_once_in_order_and_provider_changes_are_owned_inputs() {
                     .remember_keyed(number, || ProviderMap::new().with_binding::<Number>(number));
 
                 let value = compose!(context { Providers: &providers, Slots: slots }, {
-                    scope (
+                    restartable (
                         first = argument(&log, 1),
                         second = argument(&log, 2),
                         calls = calls.clone(),
@@ -1158,7 +1276,7 @@ fn remember_owns_the_provider_snapshot_and_keys_it_by_identity() {
 #[context(Providers + Slots)]
 fn scoped_container(value: u32) -> u32 {
     compose! {
-        scope { call container(value) with ctx(Providers + Slots) || { #Providers.binding::<Number>() } }
+        restartable { call container(value) with ctx(Providers + Slots) || { #Providers.binding::<Number>() } }
     }
 }
 

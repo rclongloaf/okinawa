@@ -30,7 +30,8 @@ assert_eq!(result, 14);
 
 - `remember []`, `remember [keys]`, and `remember all` store a value between passes. `reset(key)` replaces a group when its key changes.
 - `provide { Key: value, ... } { ... }` memoizes a child provider map and passes it to nested calls.
-- `scope { ... }` gives a calculation its own recomposition boundary. `node` groups child nodes, and `node_value` publishes an optional leaf value.
+- `restartable { ... }` gives a calculation its own recomposition boundary. `cached { ... }` keeps a result and its slots between calls and relies on the nearest enclosing restartable scope to schedule recomposition.
+- `node` groups child nodes, and `node_value` publishes an optional leaf value.
 - `key(item.id) { ... }` inside a loop gives that key its own slot group. Slot-dependent `if` and `match` get branch-local slot groups.
 - `lifecycle` remembers an observer and reports its occurrence on each pass that reaches it.
 

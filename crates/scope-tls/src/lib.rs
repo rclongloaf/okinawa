@@ -2,11 +2,13 @@
 
 #![forbid(unsafe_code)]
 
-mod extensions;
-mod listener_context;
+mod cached;
+mod common;
+mod restartable;
 
-pub use extensions::RecomposeScopeExt;
-pub use listener_context::{
-    with_current_recompose_scope_listener,
-    with_recompose_scope_listener,
+pub use cached::CachedScopeExt;
+pub use common::{
+    with_current_scope_listener,
+    with_scope_listener,
 };
+pub use restartable::RestartableScopeExt;

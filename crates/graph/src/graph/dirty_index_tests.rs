@@ -94,7 +94,7 @@ fn assert_dirty_index(graph: &Graph) {
 }
 
 fn open(graph: &mut Graph, scope: u32) {
-    graph.record_scope_occurrence(scope, TestDriver);
+    graph.record_restartable_occurrence(scope, TestDriver);
     assert_dirty_index(graph);
     graph.open_scope(scope);
     assert_dirty_index(graph);
@@ -214,10 +214,10 @@ fn moving_a_dirty_subtree_updates_both_owners_without_losing_old_owner_work() {
     assert_eq!(graph.next_pending(), None);
 
     open(&mut graph, 5);
-    graph.record_scope_occurrence(4, TestDriver);
+    graph.record_restartable_occurrence(4, TestDriver);
     assert_dirty_index(&graph);
     close(&mut graph, 5);
-    graph.record_scope_occurrence(2, TestDriver);
+    graph.record_restartable_occurrence(2, TestDriver);
     assert_dirty_index(&graph);
 
     assert_eq!(graph.cache_status(&2), CacheStatus::DirtyDescendant(3));
@@ -270,8 +270,8 @@ fn reordering_cached_dirty_children_replaces_their_old_positions() {
     graph.open_scope(1);
     assert_dirty_index(&graph);
     graph.record_leaf_occurrence("leaf");
-    graph.record_scope_occurrence(3, TestDriver);
-    graph.record_scope_occurrence(2, TestDriver);
+    graph.record_restartable_occurrence(3, TestDriver);
+    graph.record_restartable_occurrence(2, TestDriver);
     assert_dirty_index(&graph);
     close(&mut graph, 1);
 
@@ -301,9 +301,9 @@ fn child_maps_rebuild_dense_positions_after_omission_and_reordering() {
     graph.begin_pass();
     graph.open_scope(1);
     assert_dirty_index(&graph);
-    graph.record_scope_occurrence(3, TestDriver);
+    graph.record_restartable_occurrence(3, TestDriver);
     graph.record_leaf_occurrence("new");
-    graph.record_scope_occurrence(2, TestDriver);
+    graph.record_restartable_occurrence(2, TestDriver);
     assert_dirty_index(&graph);
 
     assert_eq!(
@@ -602,15 +602,15 @@ fn clean_cache_and_last_dirty_sibling_queries_do_not_scan_wide_subtrees() {
     let branch = key(2);
 
     graph.begin_pass();
-    graph.record_scope_occurrence(root.clone(), TestDriver);
+    graph.record_restartable_occurrence(root.clone(), TestDriver);
     graph.open_scope(root.clone());
-    graph.record_scope_occurrence(branch.clone(), TestDriver);
+    graph.record_restartable_occurrence(branch.clone(), TestDriver);
     graph.open_scope(branch.clone());
 
     for value in 3..=514 {
         let child = key(value);
 
-        graph.record_scope_occurrence(child.clone(), TestDriver);
+        graph.record_restartable_occurrence(child.clone(), TestDriver);
         graph.open_scope(child.clone());
 
         if value == 514 {

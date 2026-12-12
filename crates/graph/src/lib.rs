@@ -1,9 +1,8 @@
 //! Typed, domain-independent invalidation graph.
 //!
-//! The graph distinguishes executable scopes from terminal leaf occurrences.
-//! Only scopes own children, dependencies, cache state, and a recomposition
-//! driver. Leaves only participate in structural ordering, identity claims,
-//! and removal.
+//! Scopes own children, dependencies, and cache state. Restartable scopes
+//! also provide a recomposition driver. Terminal leaves participate in
+//! structural ordering, identity claims, and removal.
 
 #![forbid(unsafe_code)]
 

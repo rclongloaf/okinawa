@@ -9,8 +9,9 @@
 //! `with_context { Key: value } { ... }` replaces context for the block.
 //! `provide { Key: value } { ... }` memoizes a child provider map for the block.
 //! `with` appends an argument to a call. Use `ctx(Providers) || { ... }` to declare
-//! a closure’s context. `scope` creates a recomposition boundary. `node` groups
-//! children, and `node_value` publishes an optional leaf value.
+//! a closure’s context. `restartable` creates a recomposition boundary. `cached`
+//! keeps a result and its slots between calls. `node` groups children, and
+//! `node_value` publishes an optional leaf value.
 //! Inside a `node` block, `emit` adds children in order.
 //! Given a `(node, result)` pair, `emit` adds the node and returns the result.
 //!
