@@ -9,11 +9,13 @@ publish.workspace = true
 description = "Memoization and slot-aware control flow for Okinawa DSL dialects"
 
 [features]
-compiler = ["dep:otaru-engine", "dep:proc-macro2", "dep:quote", "dep:syn", "otaru-context/compiler"]
-support = ["dep:otaru-protocol", "otaru-context/support", "dep:okinawa-slots", "dep:okinawa-lifecycle", "dep:okinawa-lifecycle-tls"]
+compiler = ["dep:okinawa-dsl-keys", "dep:otaru-engine", "dep:proc-macro2", "dep:quote", "dep:syn", "otaru-context-dsl/compiler"]
+support = ["dep:otaru-protocol", "otaru-context/support", "otaru-context-dsl/support", "dep:okinawa-slots", "dep:okinawa-lifecycle", "dep:okinawa-lifecycle-tls"]
 
 [dependencies]
+okinawa-dsl-keys = { workspace = true, optional = true }
 otaru-protocol = { workspace = true, optional = true }
+otaru-context-dsl = { workspace = true, optional = true }
 otaru-context = { workspace = true, optional = true }
 okinawa-slots = { workspace = true, optional = true }
 okinawa-lifecycle = { workspace = true, optional = true }

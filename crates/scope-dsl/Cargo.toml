@@ -9,10 +9,13 @@ publish.workspace = true
 description = "Retained recomposition boundaries for Okinawa DSL dialects"
 
 [features]
-compiler = ["dep:otaru-engine", "dep:proc-macro2", "dep:quote", "dep:syn", "otaru-context/compiler"]
-support = ["otaru-context/support", "dep:otaru-protocol", "dep:okinawa-slots", "dep:okinawa-scope-slots-tls"]
+compiler = ["dep:okinawa-dsl-keys", "dep:otaru-engine", "dep:proc-macro2", "dep:quote", "dep:syn", "otaru-context-dsl/compiler"]
+support = ["okinawa-slots-dsl/support", "otaru-context/support", "otaru-context-dsl/support", "dep:otaru-protocol", "dep:okinawa-slots", "dep:okinawa-scope-slots-tls"]
 
 [dependencies]
+okinawa-slots-dsl = { workspace = true, optional = true }
+okinawa-dsl-keys = { workspace = true, optional = true }
+otaru-context-dsl = { workspace = true, optional = true }
 otaru-context = { workspace = true, optional = true }
 otaru-protocol = { workspace = true, optional = true }
 okinawa-slots = { workspace = true, optional = true }

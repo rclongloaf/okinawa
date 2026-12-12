@@ -1,12 +1,11 @@
 //! Standard dialect of Okinawa.
 #![forbid(unsafe_code)]
 
-use otaru::prelude::context::compiler::contexts;
 use otaru::prelude::{
     Engine,
     PluginId,
     closure,
-    context,
+    context_dsl as context,
 };
 use proc_macro_crate::{
     FoundCrate,
@@ -48,36 +47,26 @@ pub fn installed_plugins(engine: &Engine) -> Result<InstalledPlugins> {
 pub fn standard(facade: Path) -> Result<Engine> {
     let protocol = parse_quote!(#facade::__protocol);
     let mut engine = Engine::new(protocol);
-    engine.reserve(&[
-        "call",
-        "scope",
-        "remember",
-        "lifecycle",
-        "key",
-        "reset",
-        "node",
-        "node_with_result",
-        "node_value",
-        "node_value_with_result",
-        "emit",
-        "provide",
-        "with_context",
-    ]);
 
-    context::compiler::install(&mut engine, facade.clone())?;
-    okinawa_provider_dsl::compiler::register_key(&mut engine, &facade)?;
-    okinawa_slots_dsl::compiler::register_key(&mut engine, &facade)?;
-    contexts(&mut engine).register_schema("Composition", &["Providers", "Slots"])?;
-    contexts(&mut engine).register_schema("ProvidersOnly", &["Providers"])?;
-    contexts(&mut engine).register_schema("SlotsOnly", &["Slots"])?;
-    contexts(&mut engine).register_schema("Empty", &[])?;
-    contexts(&mut engine).set_default_schema("Composition")?;
-
+    context::compiler::install(&mut engine, parse_quote!(#facade::__context_dsl))?;
+    context::compiler::set_facade_path(&mut engine, facade.clone());
     closure::install(&mut engine)?;
-    okinawa_provider_dsl::compiler::install(&mut engine, facade.clone())?;
-    let scope = okinawa_scope_dsl::compiler::install(&mut engine, facade.clone())?;
-    okinawa_node_dsl::compiler::install(&mut engine, facade.clone(), facade.clone())?;
-    let slot_control_flow = okinawa_slots_dsl::compiler::install(&mut engine, facade)?;
+    okinawa_provider_dsl::compiler::install(
+        &mut engine,
+        facade.clone(),
+        parse_quote!(#facade::__provider_dsl),
+    )?;
+    let scope_runtime: Path = parse_quote!(#facade::__scope_dsl);
+    let scope = okinawa_scope_dsl::compiler::install(&mut engine, scope_runtime.clone())?;
+    okinawa_node_dsl::compiler::install(
+        &mut engine,
+        parse_quote!(#facade::__node_dsl),
+        scope_runtime,
+    )?;
+    let slots_runtime = parse_quote!(#facade::__slots_dsl);
+    let slot_control_flow =
+        okinawa_slots_dsl::compiler::install(&mut engine, facade, slots_runtime)?;
+
     engine.config_mut::<StandardPlugins>().installed = Some(InstalledPlugins {
         scope,
         slot_control_flow,
@@ -87,31 +76,42 @@ pub fn standard(facade: Path) -> Result<Engine> {
 
 /// Find the standard facade under either the full library or the DSL package.
 pub fn standard_for_caller() -> Result<Engine> {
-    standard_from_dependencies("okinawa-dsl", "okinawa")
+    standard_from_facades(facades_for_caller()?)
 }
 
 /// Prefer the full facade for the macro entry points exported by `okinawa`.
 #[doc(hidden)]
 pub fn standard_for_library_caller() -> Result<Engine> {
-    standard_from_dependencies("okinawa", "okinawa-dsl")
+    standard_from_facades(facades_for_library_caller()?)
 }
 
-fn standard_from_dependencies(primary: &str, secondary: &str) -> Result<Engine> {
-    let (facade, alias) = match (caller_facade(primary)?, caller_facade(secondary)?) {
-        (Some(facade), alias) => (facade, alias),
-        (None, Some(facade)) => (facade, None),
-        (None, None) => {
-            return Err(Error::new(
-                proc_macro2::Span::call_site(),
-                "add a dependency on okinawa or okinawa-dsl to use the standard DSL",
-            ));
-        }
-    };
+#[doc(hidden)]
+pub fn facades_for_caller() -> Result<(Path, Option<Path>)> {
+    resolve_facades("okinawa-dsl", "okinawa")
+}
+
+#[doc(hidden)]
+pub fn facades_for_library_caller() -> Result<(Path, Option<Path>)> {
+    resolve_facades("okinawa", "okinawa-dsl")
+}
+
+fn standard_from_facades((facade, alias): (Path, Option<Path>)) -> Result<Engine> {
     let mut engine = standard(facade)?;
     if let Some(alias) = alias {
-        contexts(&mut engine).add_block_macro_facade(alias);
+        context::compiler::add_block_macro_facade(&mut engine, alias);
     }
     Ok(engine)
+}
+
+fn resolve_facades(primary: &str, secondary: &str) -> Result<(Path, Option<Path>)> {
+    match (caller_facade(primary)?, caller_facade(secondary)?) {
+        (Some(facade), alias) => Ok((facade, alias)),
+        (None, Some(facade)) => Ok((facade, None)),
+        (None, None) => Err(Error::new(
+            proc_macro2::Span::call_site(),
+            "add a dependency on okinawa or okinawa-dsl to use the standard DSL",
+        )),
+    }
 }
 
 fn caller_facade(package: &str) -> Result<Option<Path>> {

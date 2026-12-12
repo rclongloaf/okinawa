@@ -1,21 +1,48 @@
-use extension_macros::widget;
 use extension_widgets::{
     caption,
     panel as show,
 };
+use renamed::{
+    Slots,
+    context,
+};
 
-#[macro_export]
-macro_rules! __fixture_plus_one {
-    (context $environment:tt payload { $plan:tt }) => {
-        1 + ::renamed::__protocol::render! { context $environment plan $plan }
-    };
+mod extension_context {
+    pub use extension_macros::__extension_context_host as __otaru_context_host;
 }
 
-#[widget(context(SlotsOnly))]
+#[doc(hidden)]
+pub use extension_widgets as __widget_runtime;
+
+#[doc(hidden)]
+pub mod __split_runtime {
+    pub use crate::__fixture_split_context as emit;
+}
+
+#[macro_export]
+macro_rules! __fixture_split_context {
+    (payload { left $left:tt right $right:tt }) => {{
+        let group = ::renamed::SlotGroup::new();
+        let mut session = group.open();
+        let left = ::renamed::with_context! {
+            merge { $crate::ExtraSlots: &mut session } {
+                ::renamed::__protocol::render! { plan $left }
+            }
+        };
+        let right = ::renamed::with_context! {
+            merge { $crate::Locale: "fr-CA" } {
+                ::renamed::__protocol::render! { plan $right }
+            }
+        };
+        (left, right)
+    }};
+}
+
+#[context(support = ::renamed::__context_support, facade = crate::extension_context, Slots)]
 pub fn app(offset: u32) -> u32 {
-    view! {
+    custom_dsl! {
         scope {
-            call show(|index| {
+            call show(ctx(Locale + Slots) |index| {
                 scope {
                     plus_one { call caption(index + offset) }
                 }
@@ -46,8 +73,91 @@ mod tests {
     }
 
     #[test]
+    fn standard_plugins_capture_an_external_key_from_the_active_context() {
+        let slots = TrackedSlotGroup::new();
+        RcRecomposer::<Events>::start_with_observation(
+            move || {
+                slots.enter(|slots| {
+                    let locale = String::from("en");
+                    let providers = renamed::ProviderMap::new();
+                    renamed::compose!(context {
+                        renamed::Slots: slots,
+                        renamed::Providers: &providers,
+                        super::Locale: locale.as_str()
+                    }, {
+                        let original = remember all { #super::Locale.len() };
+                        let overridden = with_context { super::Locale: "fr-CA" } {
+                            scope { #super::Locale.len() }
+                        };
+                        (original, overridden, #super::Locale.len())
+                    })
+                })
+            },
+            |_, result| assert_eq!(result, (2, 5, 2)),
+        );
+    }
+
+    #[test]
+    fn scope_saves_a_key_read_by_the_other_fragment() {
+        let slots = TrackedSlotGroup::new();
+        let extra = renamed::SlotGroup::new();
+        RcRecomposer::<Events>::start_with_observation(
+            move || {
+                slots.enter(|slots| {
+                    extra.enter(|extra| {
+                        extension_macros::custom_dsl!(context {
+                            renamed::Slots: slots,
+                            super::ExtraSlots: extra,
+                            super::Locale: "en"
+                        }, {
+                            scope {
+                                split_context {
+                                    (#super::ExtraSlots.remember(|| 10), #super::Locale.len())
+                                } {
+                                    #super::Locale.len()
+                                }
+                            }
+                        })
+                    })
+                })
+            },
+            |_, result| assert_eq!(result, ((10, 2), 5)),
+        );
+    }
+
+    #[test]
+    fn remember_all_ignores_outer_keys_rebound_in_their_fragments() {
+        let slots = renamed::SlotGroup::new();
+        let extra = renamed::SlotGroup::new();
+        let render = |locale: &str| {
+            slots.enter(|slots| {
+                extra.enter(|extra| {
+                    extension_macros::custom_dsl!(context {
+                        renamed::Slots: slots,
+                        super::ExtraSlots: extra,
+                        super::Locale: locale
+                    }, {
+                        remember all {
+                            let result = split_context {
+                                #super::ExtraSlots.remember(|| 11)
+                            } {
+                                plus_one { #super::Locale.len() }
+                            };
+                            std::rc::Rc::new(result)
+                        }
+                    })
+                })
+            })
+        };
+        let original = render("en");
+        let changed = render("de-DE");
+        assert_eq!(*original, (11, 6));
+        assert!(std::rc::Rc::ptr_eq(&original, &changed));
+    }
+
+    #[test]
     fn renamed_block_macro_works_standalone() {
-        let value = extension_macros::view!(context {}, {
+        let value = extension_macros::custom_dsl!(context {}, {
             plus_one { 10 }
         });
         assert_eq!(value, 11);
@@ -56,14 +166,14 @@ mod tests {
 
 #[macro_export]
 macro_rules! __fixture_inline_scope {
-    (context $environment:tt payload { $plan:tt }) => {
-        ::renamed::__protocol::render! { context $environment plan $plan }
+    (payload { $plan:tt }) => {
+        ::renamed::__protocol::render! { plan $plan }
     };
 }
 
-#[extension_macros::inline_scope]
+#[context()]
 pub fn app_without_slots(value: u32) -> u32 {
-    view! {
+    extension_macros::inline_scope! {
         scope { plus_one { value } }
     }
 }
@@ -75,21 +185,18 @@ fn replacement_scope_uses_the_same_body_protocol_without_slots() {
 
 #[doc(hidden)]
 pub use extension_widgets::{
-    __fixture_extra_slots,
-    __fixture_locale,
-    __locale_pass,
-    __locale_restore,
-    __locale_save,
+    ExtraSlots,
+    Locale,
 };
 
 #[cfg(test)]
-#[widget(context(WithExtraSlots))]
+#[context(support = ::renamed::__context_support, facade = crate::extension_context, Slots + ExtraSlots + Locale)]
 fn traced_branches(traced: bool, events: &mut Vec<u8>) -> u32 {
     use extension_widgets::{
         extra_row,
         ordinary_row as row,
     };
-    view! {
+    custom_dsl! {
         let mut sum = 0;
         for _ in [(), ()] {
             sum += call extra_row();
@@ -118,11 +225,12 @@ fn tracing_and_slots_transform_the_same_if_using_cross_crate_schemas() {
 
 #[test]
 fn both_slot_keys_isolate_their_branches() {
-    #[extension_macros::widget_with_two_slot_keys(context(WithExtraSlots))]
+    #[context(Slots + ExtraSlots + Locale)]
     fn render(first: bool) -> (u32, u32) {
-        view! {
+        extension_macros::view_with_two_slot_keys! {
             if first {
-                (#Slots.remember(|| 10), #ExtraSlots.remember(|| 100))
+                use renamed::Slots as RenderSlots;
+                (#RenderSlots.remember(|| 10), #ExtraSlots.remember(|| 100))
             } else {
                 (#Slots.remember(|| 20), #ExtraSlots.remember(|| 200))
             }

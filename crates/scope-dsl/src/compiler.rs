@@ -1,6 +1,9 @@
-use otaru_context::compiler::{
+use okinawa_dsl_keys::Slots;
+use otaru_context_dsl::compiler::{
+    ContextEffects,
+    ContextKeyRef,
     capture_plan,
-    uses_keys,
+    facade_path,
 };
 use std::collections::HashSet;
 
@@ -10,8 +13,8 @@ use otaru_engine::{
     Fragment,
     Operation,
     ParseContext,
-    Plugin,
     PluginId,
+    PrefixPlugin,
     binding_name,
 };
 use quote::{
@@ -33,15 +36,15 @@ use syn::{
     spanned::Spanned,
 };
 
-pub fn install(engine: &mut Engine, support: syn::Path) -> Result<PluginId> {
-    engine.register_prefix(Scope { support })
+pub fn install(engine: &mut Engine, runtime: syn::Path) -> Result<PluginId> {
+    engine.register_prefix(Scope { runtime })
 }
 
 struct Scope {
-    support: syn::Path,
+    runtime: syn::Path,
 }
 
-impl Plugin for Scope {
+impl PrefixPlugin for Scope {
     type Parsed = Boundary;
 
     fn block_form(&self) -> bool {
@@ -56,16 +59,17 @@ impl Plugin for Scope {
         input: ParseStream,
         cx: &ParseContext<'_>,
     ) -> Result<Option<Operation<Boundary>>> {
-        parse_boundary(input, cx).map(|op| op.map(|op| uses_keys(op, &["okinawa::Slots"])))
+        parse_boundary(input, cx)
+            .map(|op| op.map(|op| op.annotate(ContextEffects::new().reads::<Slots>())))
     }
 
     fn lower(&self, operation: Boundary, cx: &mut CompileContext) -> Result<Expr> {
-        let support = &self.support;
+        let runtime = &self.runtime;
         lower_boundary(
             operation,
             cx,
-            &parse_quote!(#support::__okinawa_scope_plugin),
-            &parse_quote!(#support::scope),
+            &parse_quote!(#runtime::__okinawa_scope_plugin),
+            &parse_quote!(#runtime::scope),
             |cx, body| cx.block_plan(body),
         )
     }
@@ -103,7 +107,7 @@ pub fn parse_boundary(
         while !content.is_empty() {
             let name = content.parse::<Ident>()?;
             content.parse::<Token![=]>()?;
-            inputs.push((name, content.parse()?));
+            inputs.push((name, cx.rewrite_expression(content.parse()?)?));
             if !content.is_empty() {
                 content.parse::<Token![,]>()?;
             }
@@ -168,7 +172,12 @@ pub fn lower_boundary(
     };
     let span = body.span();
     cx.check_boundary(&body)?;
-    let contexts = capture_plan(cx, &body, &["okinawa::Slots"])?;
+    let facade = facade_path(cx.engine())?;
+    let slots = ContextKeyRef::of::<Slots>(parse_quote!(#facade::Slots));
+    let contexts = capture_plan(cx, &body, &[slots.id()]);
+    let child = cx.fresh_ident("scope_slots");
+    let binding = slots.binding(&child);
+    let lookup = slots.lookup();
     let body = cx.with_limited_names(&captures, inherit_bindings, |cx| lower_body(cx, body))?;
     let entry = cx.profile_entry(
         quote_spanned!(span=> concat!("scope ", file!(), ":", line!(), ":", column!())),
@@ -176,6 +185,7 @@ pub fn lower_boundary(
     cx.emit(
         emitter,
         quote! {
+            slots [#lookup] child [#child] binding #binding
             run [#runner] captures [#([#captures] #values)*] entry { #entry } contexts #contexts body #body
         },
     )

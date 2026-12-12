@@ -130,21 +130,21 @@ where
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_node_body {
-    (context $env:tt payload { children [$children:ident] body $body:tt }) => {{
+    (payload { children [$children:ident] body $body:tt }) => {{
         let mut $children = $crate::NodeChildren::Empty;
-        let () = $crate::__protocol::render! { context $env plan $body };
+        let () = $crate::__protocol::render! { plan $body };
         $children.finish()
     }};
-    (context $env:tt payload { children_with_result [$children:ident] body $body:tt }) => {{
+    (payload { children_with_result [$children:ident] body $body:tt }) => {{
         let mut $children = $crate::NodeChildren::Empty;
-        let __result = $crate::__protocol::render! { context $env plan $body };
+        let __result = $crate::__protocol::render! { plan $body };
         ($children.finish(), __result)
     }};
-    (context $env:tt payload { value body $body:tt }) => {
-        $crate::optional_value($crate::__protocol::render! { context $env plan $body })
+    (payload { value body $body:tt }) => {
+        $crate::optional_value($crate::__protocol::render! { plan $body })
     };
-    (context $env:tt payload { value_with_result body $body:tt }) => {{
-        let (__value, __result) = $crate::__protocol::render! { context $env plan $body };
+    (payload { value_with_result body $body:tt }) => {{
+        let (__value, __result) = $crate::__protocol::render! { plan $body };
         ($crate::optional_value(__value), __result)
     }};
 }
@@ -152,9 +152,9 @@ macro_rules! __okinawa_node_body {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_emit_child {
-    (context $env:tt payload { children [$children:ident] value $value:tt }) => {{
+    (payload { children [$children:ident] value $value:tt }) => {{
         #[allow(unused_braces)]
-        let __child = $crate::__protocol::render! { context $env plan $value };
+        let __child = $crate::__protocol::render! { plan $value };
         $crate::IntoEmittedChild::emit(__child, &mut $children)
     }};
 }

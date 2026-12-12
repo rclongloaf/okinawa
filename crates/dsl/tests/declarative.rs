@@ -1,7 +1,9 @@
 use okinawa_dsl::{
+    Providers,
     SlotGroup,
-    composable,
+    Slots,
     compose,
+    context,
 };
 use okinawa_lifecycle::LifecycleObserver;
 use okinawa_node_tls::ScopedNode;
@@ -55,7 +57,7 @@ impl PartialEq for Counter {
 
 struct Label(String);
 
-#[composable]
+#[context(Providers + Slots)]
 fn inline_label(label: Label, value: &State, created: &Counter) -> (String, u32) {
     compose! {
         remember [] { created.increment() };
@@ -64,7 +66,7 @@ fn inline_label(label: Label, value: &State, created: &Counter) -> (String, u32)
     }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn inline_label_content(shown: &State, value: &State, created: &Counter) -> Option<(String, u32)> {
     compose! {
         if shown.get() != 0 {
@@ -121,13 +123,13 @@ fn call_shares_parent_invalidation_and_keeps_branch_slots() {
     });
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn leaf(value: State, calls: Counter) -> Option<u32> {
     calls.increment();
     Some(value.get())
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn branch(value: State, leaf_calls: Counter, calls: Counter) -> Node {
     compose! {
         node {
@@ -193,7 +195,7 @@ fn scope_owned_nodes_update_the_collector_without_reexecuting_ancestors() {
     });
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn conditional_tree(selection: State, value: State, root_calls: Counter) -> Node {
     compose! {
         node {
@@ -268,23 +270,23 @@ fn collector_tracks_optional_leaves_and_changes_to_intermediate_children() {
     });
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn output_item(value: u32) -> Node {
     compose! { node_value { Some(value) } }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn output_item_with_next(value: u32) -> (Node, u32) {
     compose! { (call output_item(value), value + 1) }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn map_output_item(value: u32, transform: impl FnOnce(u32) -> u32) -> Node {
     let value = transform(value);
     compose! { call output_item(value) }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn ordered_children(
     show_toolbar: State,
     mode: State,
@@ -400,7 +402,7 @@ impl PartialEq for Callback {
     }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn block_sum(first: u32, second: u32, calls: Counter) -> u32 {
     compose! {
         let on_value = remember all { Callback::new(move |value| value + first) };
@@ -420,7 +422,7 @@ fn block_sum(first: u32, second: u32, calls: Counter) -> u32 {
     }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn explicit_scope(value: u32) -> String {
     compose! {
         scope (current = value) { format!("{current}") }
@@ -463,7 +465,7 @@ fn automatic_and_explicit_inputs_use_current_values_and_preserve_callback_identi
 
 type GroupedSlots = (Rc<()>, Vec<(u32, Rc<()>)>, Rc<()>, Rc<()>);
 
-#[composable]
+#[context(Providers + Slots)]
 fn grouped(choice: u32, rows: Vec<u32>, document: u32) -> GroupedSlots {
     compose! {
         let branch = if choice == 0 {
@@ -525,12 +527,12 @@ impl ProviderKey for ProviderLabel {
     type Value = String;
 }
 
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn provider_snapshot() -> ProviderMap {
     compose! { ProviderMap::clone(#Providers) }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn configured_providers(
     number: u32,
     label: String,
@@ -576,13 +578,63 @@ fn provide_caches_multiple_bindings_against_the_current_parent() {
     assert_ne!(changed, new_parent);
 }
 
+macro_rules! active_provider {
+    () => {
+        okinawa_dsl::val!(okinawa_dsl::Providers).binding::<Number>()
+    };
+}
+
+macro_rules! remember_in_active_slots {
+    ($value:expr) => {
+        okinawa_dsl::val!(okinawa_dsl::Slots).remember(|| Rc::new($value))
+    };
+}
+
+#[context(Providers + Slots)]
+fn nested_rust_reads(revision: u32) -> (u32, u32, Rc<u32>, Rc<u32>) {
+    compose! {
+        let provided = provide { Number: 7 } { active_provider!() };
+        let child = reset(revision) { remember_in_active_slots!(revision) };
+        let parent = remember_in_active_slots!(0);
+        (provided, active_provider!(), child, parent)
+    }
+}
+
+#[test]
+fn nested_rust_macros_read_the_context_installed_by_plugins() {
+    let slots = SlotGroup::new();
+    let providers = ProviderMap::new().with_binding::<Number>(1);
+    let (provided, outside, child, parent) =
+        slots.enter(|slots| nested_rust_reads(1, &providers, slots));
+    let (_, _, next_child, same_parent) =
+        slots.enter(|slots| nested_rust_reads(2, &providers, slots));
+
+    assert_eq!((provided, outside), (7, 1));
+    assert_eq!((*child, *next_child), (1, 2));
+    assert!(Rc::ptr_eq(&parent, &same_parent));
+}
+
+#[test]
+fn rust_context_reads_reborrow_the_same_slot_session() {
+    #[otaru_context::context(Slots)]
+    fn read_twice() -> (u32, u32) {
+        let first = otaru_context::val!(Slots);
+        let a = first.remember(|| 10);
+        let second = otaru_context::val!(Slots);
+        let b = second.remember(|| 20);
+        (a, b)
+    }
+
+    assert_eq!(SlotGroup::new().enter(read_twice), (10, 20));
+}
+
 struct ProvidedState;
 
 impl ProviderKey for ProvidedState {
     type Value = State;
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn read_provided_state(state: State, sibling_runs: Counter) -> u32 {
     compose! {
         provide { ProvidedState: state } {
@@ -630,18 +682,82 @@ fn updating_a_provided_state_preserves_cached_sibling_scopes() {
     });
 }
 
-#[composable]
-fn container<R>(number: u32, #[composable] body: impl FnOnce() -> R) -> R {
+#[test]
+fn rust_calls_to_contextual_arguments_and_fields_reborrow_slots() {
+    use Slots as ActiveSlots;
+    use okinawa_dsl::{
+        SlotGroupSession,
+        call,
+        context_args,
+        context_fields,
+        ctx,
+        val,
+        with_context,
+    };
+
+    otaru_context::context_set!(Full = Providers + Slots);
+    otaru_context::context_set!(SlotOnly = ActiveSlots);
+
+    #[context_args]
+    fn run(
+        slots: &mut SlotGroupSession,
+        providers: &ProviderMap,
+        #[context(Full + SlotOnly)] mut body: impl FnMut(u32) -> u32,
+    ) -> u32 {
+        with_context! { new { Slots: slots, Providers: providers } {
+            call!(body(3))
+        } }
+    }
+
+    #[context_fields]
+    struct Job<F>
+    where
+        F: FnMut(u32) -> u32,
+    {
+        #[context(Full + SlotOnly)]
+        body: F,
+    }
+
+    fn remember(value: u32, providers: &ProviderMap, slots: &mut SlotGroupSession) -> u32 {
+        value + slots.remember(|| providers.binding::<Number>())
+    }
+
+    let group = SlotGroup::new();
+    let mut job = Job {
+        body: ctx!(Full + SlotOnly, |value| {
+            value + val!(Slots).remember(|| val!(Providers).binding::<Number>())
+        }),
+    };
+    let results = |providers| {
+        group.enter(|slots| {
+            with_context! { new { Slots: slots, Providers: providers } {
+                let from_argument = call!(run(val!(Slots), providers, remember));
+                let from_field = call!((job.body)(4));
+                let second_field_call = call!((job.body)(5));
+                (from_argument, from_field, second_field_call)
+            } }
+        })
+    };
+
+    let map = ProviderMap::new().with_binding::<Number>(7);
+    let next = map.with_binding::<Number>(100);
+    let mut results = results;
+    assert_eq!(results(&map), (10, 11, 12));
+    assert_eq!(results(&next), (10, 11, 12));
+}
+
+#[context(Providers + Slots)]
+fn container<R>(number: u32, #[context(Providers + Slots)] body: impl FnOnce() -> R) -> R {
     compose! {
         let child = #Providers.with_binding::<Number>(number);
-        with_context { Providers: &child } { body() }
+        with_context { Providers: &child } { call body() }
     }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn patterns(input: Option<u32>) -> (u32, Rc<()>) {
     compose! {
-        let value = call container(11) with {
+        let value = call container(11) with ctx(Providers + Slots) || {
             if let Some(number) = input {
                 match number {
                     current if current > 2 => current + #Providers.binding::<Number>(),
@@ -668,14 +784,14 @@ fn with_forwards_context_and_pattern_bindings_preserve_expression_results() {
     assert!(Rc::ptr_eq(&first.1, &guarded.1));
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn described_leaf(value: State, calls: Counter) -> (Option<u32>, u32) {
     calls.increment();
     let value = value.get();
     ((value != 0).then_some(value), value % 2)
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn described_branch(value: State, leaf_calls: Counter, calls: Counter) -> Node {
     compose! {
         node {
@@ -730,7 +846,7 @@ fn additional_node_results_invalidate_only_when_the_independent_result_changes()
     });
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn collision_names(__okinawa_scrutinee: u32, __okinawa_providers: u32) -> u32 {
     compose! {
         let __okinawa_cases = match __okinawa_scrutinee {
@@ -758,7 +874,7 @@ fn generated_temporaries_do_not_shadow_user_bindings() {
     );
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn callback_value(value: u32) -> Callback {
     compose! {
         remember all { Callback::new(move |argument| argument + value) }
@@ -788,7 +904,7 @@ impl PartialEq for Lifetimes {
 
 struct Observer(u32, Lifetimes);
 
-#[composable]
+#[context(Providers + Slots)]
 fn keyed_observers(key: u32, initial: u32, events: Lifetimes, constructors: Counter) {
     compose! {
         lifecycle [] {
@@ -872,7 +988,7 @@ impl LifecycleObserver for Observer {
     }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn participant(number: u32, events: Lifetimes) {
     compose! {
         lifecycle [] {
@@ -881,7 +997,7 @@ fn participant(number: u32, events: Lifetimes) {
     }
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn lifetime_tree(visible: bool, key: u32, events: Lifetimes) {
     compose! {
         if visible {
@@ -949,7 +1065,7 @@ fn cached_children_keep_lifecycle_and_reset_and_branch_removal_retire_them() {
     });
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn supplied_context(first: u32, second: u32, calls: Counter) -> u32 {
     compose! {
         calls.increment();
@@ -1014,7 +1130,7 @@ fn call_arguments_run_once_in_order_and_provider_changes_are_owned_inputs() {
     });
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn remembered_provider() -> Rc<u32> {
     compose! {
         remember all { Rc::new(#Providers.binding::<Number>()) }
@@ -1039,10 +1155,10 @@ fn remember_owns_the_provider_snapshot_and_keys_it_by_identity() {
     assert_eq!(*next, 9);
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn scoped_container(value: u32) -> u32 {
     compose! {
-        scope { call container(value) with { #Providers.binding::<Number>() } }
+        scope { call container(value) with ctx(Providers + Slots) || { #Providers.binding::<Number>() } }
     }
 }
 
@@ -1056,7 +1172,7 @@ fn with_inside_a_scope_receives_the_borrowed_owned_context() {
     );
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn initially_captured(label: &str, make: impl FnOnce() -> u32) -> Rc<(String, u32)> {
     compose! {
         remember [] { Rc::new((label.to_owned(), make())) }
@@ -1084,7 +1200,7 @@ fn empty_keys_allow_borrowed_inputs_and_non_clone_once_constructors() {
     assert_eq!(&*same, &(String::from("initial"), 41));
 }
 
-#[composable]
+#[context(Providers + Slots)]
 fn explicitly_keyed(
     key: String,
     initial: &str,

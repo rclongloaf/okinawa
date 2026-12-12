@@ -1,0 +1,9 @@
+[package]
+name = "extension-keys"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+otaru-context = { version = "0.4.0", features = ["support"] }
+okinawa-slots = { path = "../../../../../slots" }

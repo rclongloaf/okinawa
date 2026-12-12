@@ -1,11 +1,14 @@
-use renamed::composable;
+use renamed::{
+    Composable,
+    context,
+};
 
-#[composable]
+#[context(Composable)]
 pub fn identity<T>(value: T) -> T {
     value
 }
 
-#[composable]
+#[context(Composable)]
 pub fn nested(value: u32) -> u32 {
     compose! {
         let callback = remember all { std::rc::Rc::new(value) };

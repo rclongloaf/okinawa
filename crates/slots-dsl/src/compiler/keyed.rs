@@ -1,19 +1,19 @@
-use otaru_context::compiler::{
+use otaru_context_dsl::compiler::{
     ContextCompile,
-    ContextKey,
-    rebinds_key,
+    ContextFragmentExt,
+    ContextKeyRef,
 };
 use otaru_engine::{
     CompileContext,
     Engine,
-    ExprTransform,
+    ExprTransformPlugin,
     Fragment,
     FragmentSyntax,
     Operation,
     ParseContext,
-    Plugin,
     PluginId,
     Predicate,
+    PrefixPlugin,
     TransformContext,
     condition_names,
     configuration_attributes,
@@ -42,14 +42,22 @@ use super::{
 };
 
 /// Install the entry operation for blocks that expose a keyed session.
-pub fn install_key(engine: &mut Engine, slots: ContextKey, support: syn::Path) -> Result<PluginId> {
-    engine.register_prefix(Key { slots, support })
+pub fn install_key(
+    engine: &mut Engine,
+    slots: ContextKeyRef,
+    runtime: syn::Path,
+) -> Result<PluginId> {
+    engine.register_prefix(Key { slots, runtime })
 }
 
 /// Install the loop policy that supplies a keyed session and masks the parent
 /// slot binding during repeated execution.
-pub fn install_keyed_loops(engine: &mut Engine, slots: ContextKey, support: syn::Path) -> PluginId {
-    engine.register_transform(Loops { slots, support })
+pub fn install_keyed_loops(
+    engine: &mut Engine,
+    slots: ContextKeyRef,
+    runtime: syn::Path,
+) -> PluginId {
+    engine.register_transform(Loops { slots, runtime })
 }
 
 /// Compiler binding for the active keyed pass. Extensions may establish this
@@ -57,17 +65,17 @@ pub fn install_keyed_loops(engine: &mut Engine, slots: ContextKey, support: syn:
 #[derive(Clone)]
 pub struct KeyedContext {
     pub session: Ident,
-    pub slots: ContextKey,
+    pub slots: ContextKeyRef,
 }
 
 struct Key {
-    slots: ContextKey,
-    support: syn::Path,
+    slots: ContextKeyRef,
+    runtime: syn::Path,
 }
 
 struct KeyEntry;
 
-impl Plugin for Key {
+impl PrefixPlugin for Key {
     type Parsed = KeyBlock;
 
     fn keyword(&self) -> &'static str {
@@ -85,16 +93,11 @@ impl Plugin for Key {
         Ok(parse_key_block(input, cx)?.map(|block| {
             let fragments = [
                 Fragment::expression(&block.key),
-                Fragment::block(&block.body),
+                Fragment::block(&block.body).rebinds_key(&self.slots),
             ];
-            // The context extension only needs the ID of the slot binding.
-            let id = self.slots.id.clone();
-            rebinds_key(
-                Operation::new(block)
-                    .with_fragments(fragments)
-                    .annotate(KeyEntry),
-                id,
-            )
+            Operation::new(block)
+                .with_fragments(fragments)
+                .annotate(KeyEntry)
         }))
     }
 
@@ -110,23 +113,25 @@ impl Plugin for Key {
         let guard = cx.fresh_ident("key_slots_guard");
         let slots = cx.fresh_ident("key_slots");
         let context = binding.slots.binding(&slots);
+        let lookup = binding.slots.lookup();
         let group = binding.session;
-        let facade = &self.support;
+        let runtime = &self.runtime;
         cx.emit(
-            &parse_quote!(#facade::__okinawa_key_entry),
+            &parse_quote!(#runtime::__okinawa_key_entry),
             quote! {
-                group [#group] guard [#guard] slots [#slots] binding #context key #key body #body
+                group [#group] guard [#guard] slots [#slots] lookup [#lookup]
+                binding #context key #key body #body
             },
         )
     }
 }
 
 struct Loops {
-    slots: ContextKey,
-    support: syn::Path,
+    slots: ContextKeyRef,
+    runtime: syn::Path,
 }
 
-impl ExprTransform for Loops {
+impl ExprTransformPlugin for Loops {
     fn name(&self) -> &'static str {
         "keyed loops"
     }
@@ -184,13 +189,13 @@ impl ExprTransform for Loops {
         } else {
             transform.hide_local::<KeyedContext>();
         }
-        let facade = self.support.clone();
+        let runtime = self.runtime.clone();
         transform.after_children(move |mut expr, cx| {
             let attributes = take_loop_attributes(&mut expr);
             if has_key {
                 let plain =
                     (presence.known_value().is_none()).then(|| cx.lowered_expression(&expr));
-                expr = keyed_loop(cx, expr, binding, &facade)?;
+                expr = keyed_loop(cx, expr, binding, &runtime)?;
                 if let Some(plain) = plain {
                     let grouped = cx.lowered_expression(&expr);
                     let plan = cx.choice_plan(presence, grouped, plain);
@@ -206,7 +211,7 @@ impl ExprTransform for Loops {
             let body = cx.lowered_expression(&expr);
             let uses = uses.prepare(cx);
             let Expr::Macro(mut emitted) = cx.emit(
-                &parse_quote!(#facade::__okinawa_check_loop),
+                &parse_quote!(#runtime::__okinawa_check_loop),
                 quote! {
                     predicate #uses error {#error} body #body
                 },
@@ -275,10 +280,6 @@ impl<'ast> Visit<'ast> for FindKey<'_, '_> {
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        if let Some(argument) = self.cx.appended_argument(mac) {
-            self.visit_expr(&argument);
-            return;
-        }
         let Some(operation) = self.cx.parsed_operation(mac) else {
             return;
         };
@@ -310,12 +311,12 @@ fn keyed_loop(
     cx: &mut CompileContext<'_>,
     mut expr: Expr,
     binding: KeyedContext,
-    facade: &syn::Path,
+    runtime: &syn::Path,
 ) -> Result<Expr> {
     let group = binding.session;
-    let lookup = binding.slots.lookup;
+    let lookup = binding.slots.lookup();
     let open = cx.emit(
-        &parse_quote!(#facade::__okinawa_open_keyed),
+        &parse_quote!(#runtime::__okinawa_open_keyed),
         quote!(lookup [#lookup]),
     )?;
 
@@ -333,7 +334,7 @@ fn keyed_loop(
     };
     let plan = cx.lowered_block(body);
     let loop_body = cx.emit(
-        &parse_quote!(#facade::__okinawa_mask_slots),
+        &parse_quote!(#runtime::__okinawa_mask_slots),
         quote!(lookup [#lookup] body #plan),
     )?;
     body.stmts = vec![syn::Stmt::Expr(loop_body, None)];

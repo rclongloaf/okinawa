@@ -1,17 +1,18 @@
-use otaru_context::compiler::{
+use otaru_context_dsl::compiler::{
     ContextCompile,
-    ContextKey,
+    ContextKeyRef,
 };
 use otaru_engine::{
     CompileContext,
     Engine,
-    ExprTransform,
+    ExprTransformPlugin,
     PluginId,
     Predicate,
     TransformContext,
     condition_names,
     pattern_names,
 };
+use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{
     Block,
@@ -23,16 +24,20 @@ use syn::{
 };
 
 /// Apply slot isolation rules to the binding of this specific context key.
-pub fn install_control_flow(engine: &mut Engine, key: ContextKey, support: syn::Path) -> PluginId {
-    engine.register_transform(SlotControlFlow { key, support })
+pub fn install_control_flow(
+    engine: &mut Engine,
+    key: ContextKeyRef,
+    runtime: syn::Path,
+) -> PluginId {
+    engine.register_transform(SlotControlFlow { key, runtime })
 }
 
 struct SlotControlFlow {
-    key: ContextKey,
-    support: syn::Path,
+    key: ContextKeyRef,
+    runtime: syn::Path,
 }
 
-impl ExprTransform for SlotControlFlow {
+impl ExprTransformPlugin for SlotControlFlow {
     fn name(&self) -> &'static str {
         "slot control flow"
     }
@@ -44,8 +49,8 @@ impl ExprTransform for SlotControlFlow {
     fn transform(&self, expr: &mut Expr, transform: &mut TransformContext<'_, '_>) -> Result<()> {
         let cx = transform.analysis();
         let key = &self.key;
-        let key_lookup = key.lookup.clone();
-        let facade = self.support.clone();
+        let key_lookup = key.lookup();
+        let runtime = self.runtime.clone();
 
         let (body_uses, guard_uses, message) = match expr {
             Expr::If(value) => {
@@ -93,7 +98,7 @@ impl ExprTransform for SlotControlFlow {
                 let guard_uses = guard_uses.prepare(cx);
                 let body_uses = body_uses.prepare(cx);
                 let emitted = cx.emit(
-                    &parse_quote!(#facade::__okinawa_match_group),
+                    &parse_quote!(#runtime::__okinawa_match_group),
                     quote! {
                         lookup [#key_lookup] mode [#mode] guard #guard_uses guard_error { #guard_error }
                         uses #body_uses body #body
@@ -110,7 +115,7 @@ impl ExprTransform for SlotControlFlow {
 fn decorate_cases(
     mut expr: Expr,
     cx: &mut CompileContext<'_>,
-    lookup: &syn::Path,
+    lookup: &TokenStream,
     mode: &Ident,
 ) -> Result<Expr> {
     match &mut expr {
@@ -149,7 +154,7 @@ fn decorate_cases(
 
 fn case(
     cx: &mut CompileContext<'_>,
-    lookup: &syn::Path,
+    lookup: &TokenStream,
     mode: &Ident,
     index: usize,
     block: Block,

@@ -1,7 +1,7 @@
 use okinawa_dsl_standard::standard;
 use otaru::prelude::{
     ParsedBlock,
-    context,
+    context_dsl as context,
 };
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -107,7 +107,7 @@ fn early_transfers_and_unkeyed_composition_loops_are_diagnosed() {
             "emit requires an enclosing node block in the same scope",
         ),
         (
-            "remember all { #Slots.remember(|| 4) }".parse().unwrap(),
+            quote! { remember all { remember [] { 4 } } },
             "cannot use slots",
         ),
     ] {
@@ -203,25 +203,17 @@ fn pure_control_flow_does_not_introduce_callback_boundaries() {
 #[test]
 fn profiling_hook_is_opt_in_for_functions_and_scopes() {
     let mut engine = standard(parse_quote!(::okinawa_dsl)).unwrap();
-    let options = quote!(context(SlotsOnly));
     let function = quote! {
-        fn sample() -> u32 {
-            view! { scope { 1 } }
-        }
+        support [::okinawa_dsl] name [sample] visible []
+        body { view! { scope { 1 } } }
     };
-    let unprofiled = context::frontend::expand_function(
-        &engine,
-        "widget",
-        "view",
-        options.clone(),
-        function.clone(),
-    )
-    .unwrap()
-    .to_string();
+    let unprofiled = context::frontend::expand_host(&engine, "view", function.clone())
+        .unwrap()
+        .to_string();
     assert!(!unprofiled.contains("profile"));
 
     engine.set_profile_hook(parse_quote!(crate::record_span));
-    let profiled = context::frontend::expand_function(&engine, "widget", "view", options, function)
+    let profiled = context::frontend::expand_host(&engine, "view", function)
         .unwrap()
         .to_string();
     assert_eq!(profiled.matches("record_span").count(), 2);
@@ -310,6 +302,16 @@ fn reserved_names_and_argument_suffixes_report_the_conflicting_syntax() {
         error.to_string().contains("the name `scope` is reserved"),
         "{error}"
     );
+
+    let Err(error) = block(quote! { let with = true; if with { 1 } else { 0 } }) else {
+        panic!("expected a reserved name diagnostic for with");
+    };
+    assert!(
+        error.to_string().contains("the name `with` is reserved"),
+        "{error}"
+    );
+
+    block(quote! { let with = true; with }).unwrap();
 
     let Err(error) = lower(quote! { (1, 2) with { 3 } }, vec![]) else {
         panic!("expected an argument suffix diagnostic");

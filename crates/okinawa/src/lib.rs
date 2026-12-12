@@ -2,17 +2,26 @@
 #![forbid(unsafe_code)]
 
 pub use okinawa_dsl::*;
+#[doc(hidden)]
+pub use okinawa_dsl_macros::__library_context_host as __otaru_context_host;
 pub use okinawa_dsl_macros::{
-    __library_composable as composable,
     __library_compose as compose,
+    __library_context as context,
+    __library_context_args as context_args,
+    __library_context_fields as context_fields,
 };
 pub use prelude::*;
 
 /// Standard composition macros, state, recomposers, and the traits used by their APIs.
 pub mod prelude {
     pub use crate::{
-        composable,
+        call,
         compose,
+        context,
+        context_args,
+        context_fields,
+        ctx,
+        val,
     };
     pub use okinawa_arc_state::{
         ArcState,
@@ -26,10 +35,12 @@ pub mod prelude {
         ScopedArcState,
     };
     pub use okinawa_dsl::{
+        Composable,
         ProviderMap,
+        Providers,
         SlotGroup,
         SlotGroupSession,
-        declare_context_key,
+        Slots,
     };
     pub use okinawa_lifecycle::LifecycleObserver;
     pub use okinawa_node_tls::{

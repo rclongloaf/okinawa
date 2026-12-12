@@ -1,0 +1,14 @@
+[package]
+name = "okinawa-dsl-keys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Typed context keys shared by the Okinawa DSL compiler and facade"
+
+[dependencies]
+okinawa-provider = { workspace = true }
+okinawa-slots = { workspace = true }
+otaru-context = { workspace = true, features = ["support"] }

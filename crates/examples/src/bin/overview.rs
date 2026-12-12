@@ -7,9 +7,11 @@ use std::{
 };
 
 use okinawa_dsl::{
+    Composable,
     ProviderMap,
+    Providers,
     SlotGroup,
-    composable,
+    context,
 };
 use okinawa_lifecycle::LifecycleObserver;
 use okinawa_node_tls::ScopedNode;
@@ -32,7 +34,7 @@ use tokio::task::{
     LocalSet,
 };
 
-#[composable]
+#[context(Composable)]
 fn sum_lists(
     a: ScopedRcState<Vec<u32>, DefaultChannel>,
     b: ScopedRcState<Vec<u32>, DefaultChannel>,
@@ -75,14 +77,14 @@ fn run_sum_lists() {
     println!("List total: {initial_sum} → {updated_sum}");
 }
 
-#[composable]
+#[context(Composable)]
 fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, DefaultChannel> {
     compose! {
         node_value { Some(count.get() * 2) }
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
         let output = call doubled(count);
@@ -121,14 +123,14 @@ impl Item {
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn row_label(name: String) -> Rc<String> {
     compose! {
         remember [name] { Rc::new(name.to_uppercase()) }
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn rows(items: &[Item]) -> Vec<Rc<String>> {
     compose! {
         let mut result = Vec::new();
@@ -167,7 +169,7 @@ impl LifecycleObserver for PageVisit {
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn page_visit(page: ScopedRcState<String, DefaultChannel>) {
     compose! {
         let page = page.get();
@@ -261,7 +263,7 @@ impl LifecycleObserver for Subscription {
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn subscription(enabled: ScopedRcState<bool, DefaultChannel>, feed: Feed) -> Option<u32> {
     compose! {
         let count = remember [] { ScopedRcState::<_, DefaultChannel>::new(0_u32) };
@@ -343,7 +345,7 @@ async fn load_preview(id: u32) -> String {
     format!("Preview {id}")
 }
 
-#[composable]
+#[context(Composable)]
 fn preview(selected: ScopedRcState<u32, DefaultChannel>) -> Option<String> {
     compose! {
         let id = selected.get();
@@ -397,7 +399,7 @@ impl ProviderKey for Locale {
     type Value = &'static str;
 }
 
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn greeting() -> &'static str {
     compose! {
         match #Providers.binding::<Locale>() {
@@ -407,22 +409,22 @@ fn greeting() -> &'static str {
     }
 }
 
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn with_locale(
     locale: &'static str,
-    #[composable] body: impl FnOnce() -> &'static str,
+    #[context(Providers)] body: impl FnOnce() -> &'static str,
 ) -> &'static str {
     compose! {
         let child = #Providers.with_binding::<Locale>(locale);
-        with_context { Providers: &child } { body() }
+        with_context { Providers: &child } { call body() }
     }
 }
 
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn greetings() -> (&'static str, &'static str) {
     compose! {
         let inherited = call greeting();
-        let localized = call with_locale("ru") with { call greeting() };
+        let localized = call with_locale("ru") with ctx(Providers) || { call greeting() };
         (inherited, localized)
     }
 }

@@ -2,14 +2,14 @@
 mod tests {
     use framework::prelude::*;
 
-    #[composable]
+    #[context(framework::Composable)]
     fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, DefaultChannel> {
         ::framework::compose! {
             node_value { Some(count.get() * 2) }
         }
     }
 
-    #[composable]
+    #[context(Composable)]
     fn collected(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
         compose! { call doubled(count).collect() }
     }
@@ -50,7 +50,7 @@ mod tests {
     }
 
     #[cfg(feature = "legacy")]
-    #[legacy::composable(context(Empty))]
+    #[legacy::context()]
     fn both_facades_can_embed_blocks() -> u32 {
         let a = ::legacy::compose! { 20 };
         let b = ::framework::compose! { 22 };

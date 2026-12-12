@@ -11,8 +11,12 @@ Okinawa is a general-purpose library for declarative programming in Rust. You de
 
 Add the `okinawa` crate with `cargo add okinawa`. Its `okinawa::prelude` module brings the standard macros, state, slots, and recomposers into scope. Okinawa requires Rust 1.95 or newer.
 
+The prelude also includes `Composable`, the standard context set with `Providers` and `Slots`.
+
 ```rust
-#[composable]
+use okinawa::prelude::*;
+
+#[context(Composable)]
 fn sum_lists(a: ScopedRcState<Vec<u32>, DefaultChannel>, b: ScopedRcState<Vec<u32>, DefaultChannel>) -> u32 {
     compose! {
         let sum_a = scope { a.get().into_iter().sum::<u32>() };
@@ -26,10 +30,10 @@ Each `scope` caches its list's sum and recalculates it when that list changes. T
 
 ## Starting the recomposer
 
-The standard `#[composable]` appends a `&ProviderMap` and a `&mut SlotGroupSession` to the function's parameters.
+`#[context(Composable)]` appends a `&ProviderMap` and a `&mut SlotGroupSession` to the function’s parameters.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn root_composition(count: &ScopedRcState<u32, DefaultChannel>) -> u32 {
     compose! { count.get() * 2 }
 }
@@ -100,7 +104,7 @@ cargo run -p okinawa-examples
 `remember` computes a value and stores it in a slot. Later recompositions reuse the value as long as that part of the composition is present and its keys stay the same.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn counter_button() -> Button {
     compose! {
         let count = remember [] { ScopedRcState::<_, DefaultChannel>::new(0_u32) };
@@ -153,7 +157,7 @@ enum LabelCase {
     Lowercase,
 }
 
-#[composable]
+#[context(Composable)]
 fn panel_label(visible: bool, name: String, case: LabelCase) -> Option<Rc<String>> {
     compose! {
         if visible {
@@ -176,14 +180,14 @@ With the same name `Tea`, switching from `Uppercase` to `Lowercase` computes `te
 Put slot operations inside a `key(item.id) { ... }` block in the loop. Each key gets its own slots, and keys must be unique across the entire pass of that loop. Within the block, `remember [name]` caches the label until the name changes.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn row_label(name: String) -> Rc<String> {
     compose! {
         remember [name] { Rc::new(name.to_uppercase()) }
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn rows(items: &[Item]) -> Vec<Rc<String>> {
     compose! {
         let mut result = Vec::new();
@@ -199,14 +203,14 @@ fn rows(items: &[Item]) -> Vec<Rc<String>> {
 
 Swap two items and both keep their labels. Rename one and only that row gets a new label.
 
-Inside `compose!`, `call` forwards the context a `#[composable]` function requires. Here, `row_label` receives the current providers and the slots for that row.
+Inside `compose!`, `call` forwards the context a `#[context]` function requires. Here, `row_label` receives the current providers and the slots for that row.
 
 ## Resetting a slot group with `reset`
 
 `reset(key) { ... }` gives a block its own slot group. The block reuses that group while the key stays the same. When the key changes, the block gets a fresh group and initializes its remembered values again.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn document_editor(document_id: u32, text: String) -> Editor {
     compose! {
         let show_line_numbers = remember [] { ScopedRcState::<_, DefaultChannel>::new(true) };
@@ -223,12 +227,12 @@ Editing the same document keeps its draft and cursor. Opening another document i
 
 ## Isolating recomposition with `scope`
 
-A call to a `#[composable]` function runs in the current scope by default. Wrap the call in `scope { ... }` to let it recompose independently.
+A call to a `#[context]` function runs in the current scope by default. Wrap the call in `scope { ... }` to let it recompose independently.
 
 A scope remembers its inputs and the result of its last run. If its inputs stay the same and no dependency change requires recomposition, the scope returns its last result.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn counter_pair() -> (Button, Button) {
     compose! {
         let left = scope { call counter_button() };
@@ -252,7 +256,7 @@ If both buttons are clicked before `recompose()`, the left scope runs first. Its
 `node` lets you build a tree as the result of a composition. In a UI tree, some nodes describe individual elements and others group child nodes. Each part of the tree can update independently as its data changes.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, DefaultChannel> {
     compose! {
         node_value { Some(count.get() * 2) }
@@ -265,7 +269,7 @@ fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, Default
 `collect()` builds a list of non-empty values in the order the nodes were added by reading the state of each node it visits. A scope that calls `collect()` is scheduled for recomposition when any of those states changes.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
         let output = call doubled(count);
@@ -286,7 +290,7 @@ assert_eq!(recomposer.recompose(), [2]);
 Use `node` to group children and `emit` to add them. `collect()` follows the child links in the order they were added.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn counter_list(
     left: ScopedRcState<u32, DefaultChannel>,
     right: ScopedRcState<u32, DefaultChannel>,
@@ -305,12 +309,12 @@ With counters at `1` and `10`, `collect()` gives `[1, 10]`. After recomposition 
 Use `emit` when a separate function returns the child node. An `if` or `match` adds children from the branch that runs. A loop adds them in iteration order, and `key(id)` keeps each node associated with its item when the list is reordered.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn item_node(label: &'static str) -> ScopedNode<&'static str, DefaultChannel> {
     compose! { node_value { Some(label) } }
 }
 
-#[composable]
+#[context(Composable)]
 fn item_nodes(
     items: ScopedRcState<Vec<(u32, &'static str)>, DefaultChannel>,
 ) -> ScopedNode<&'static str, DefaultChannel> {
@@ -335,7 +339,7 @@ Wrap an entire branch or loop in a nested `node` when its list of children shoul
 `node_with_result` groups children added through `emit` and returns the block's result alongside the group. The call `call number_pair(3, 7)` returns a node that collects to `[3, 7]` and the maximum `7`.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn number_pair(left: u32, right: u32) -> (ScopedNode<u32, DefaultChannel>, u32) {
     compose! {
         node_with_result {
@@ -350,7 +354,7 @@ fn number_pair(left: u32, right: u32) -> (ScopedNode<u32, DefaultChannel>, u32) 
 `node_value_with_result` takes `(Option<T>, R)` from its block. Here `emit` adds the leaf and returns whether parsing succeeded. The group collects to `[42]` for `"42"` and to `[0]` for `"abc"`.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn number_or_zero(text: &'static str) -> ScopedNode<u32, DefaultChannel> {
     compose! {
         node {
@@ -383,7 +387,7 @@ impl LifecycleObserver for PageVisit {
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn page_visit(page: ScopedRcState<String, DefaultChannel>) {
     compose! {
         let page = page.get();
@@ -402,7 +406,7 @@ fn page_visit(page: ScopedRcState<String, DefaultChannel>) {
 Suppose a panel listens to a live feed while it's open. The `if` expresses that condition, and `lifecycle []` keeps one subscription while the branch exists.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn subscription(enabled: ScopedRcState<bool, DefaultChannel>, feed: Feed) -> Option<u32> {
     compose! {
         let count = remember [] { ScopedRcState::<_, DefaultChannel>::new(0_u32) };
@@ -454,7 +458,7 @@ The panel reads and displays the count while it is open. Each event increments t
 `lifecycle` starts loading a preview when an item is selected.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn preview(selected: ScopedRcState<u32, DefaultChannel>) -> Option<String> {
     compose! {
         let id = selected.get();
@@ -513,24 +517,24 @@ impl LifecycleObserver for PreviewTask {
 
 The runnable program keeps the relay installed while Tokio runs the tasks. It displays `Preview 2` after loading, switches to item `3`, then returns to item `2` before item `3` finishes loading.
 
-## Passing closures with `with`
+## Appending arguments with `with`
 
-In `compose!`, put `with { ... }` after a call to pass the block as its last argument. This works with ordinary Rust functions and composable calls.
+In `compose!`, put `with` and an expression after a call to append its value as the last argument. A block after `with` is evaluated before the call. Use `with || { ... }` to pass a closure.
 
 ```rust
 fn show_when(visible: bool, content: impl FnOnce() -> String) -> Option<String> {
     visible.then(content)
 }
 
-#[composable]
+#[context(Composable)]
 fn status_label(online: bool) -> Option<String> {
     compose! {
-        show_when(online) with { "Online".to_owned() }
+        show_when(online) with || { "Online".to_owned() }
     }
 }
 ```
 
-This call is equivalent to `show_when(online, || "Online".to_owned())`. Use `with |value| { ... }` to give the closure a parameter. Successive `with` blocks append closures in the order they appear.
+This call is equivalent to `show_when(online, || "Online".to_owned())`. Use `with |value| { ... }` to give the closure a parameter. Successive `with` clauses append arguments in source order.
 
 ## Sharing values through providers
 
@@ -539,6 +543,8 @@ Use providers to pass your own values as context to nested compositions.
 ### Providing a value
 
 ```rust
+use okinawa::Providers;
+
 struct ToolbarTitle;
 
 impl ProviderKey for ToolbarTitle {
@@ -551,7 +557,7 @@ impl ProviderKey for TextSize {
     type Value = u32;
 }
 
-#[composable]
+#[context(Composable)]
 fn toolbar() -> (&'static str, u32) {
     compose! {
         let title = #Providers.binding::<ToolbarTitle>();
@@ -564,7 +570,7 @@ fn toolbar() -> (&'static str, u32) {
 `binding` returns a clone of the value stored under the requested key.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn settings_toolbar(text_size: u32) -> (&'static str, u32) {
     compose! {
         provide {
@@ -588,13 +594,15 @@ The map is a context argument and is compared by identity among each scope's inp
 Wrap the provider value in a state and update it with `set()` to schedule recomposition only for scopes that read it.
 
 ```rust
+use okinawa::Providers;
+
 struct LiveTextSize;
 
 impl ProviderKey for LiveTextSize {
     type Value = ScopedRcState<u32, DefaultChannel>;
 }
 
-#[composable]
+#[context(Composable)]
 fn text_size_label() -> String {
     compose! {
         let text_size = #Providers.binding::<LiveTextSize>();
@@ -602,7 +610,7 @@ fn text_size_label() -> String {
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
     compose! {
         let text_size = remember [] { ScopedRcState::<_, DefaultChannel>::new(16_u32) };
@@ -622,16 +630,18 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
 
 ## Typed context for nested calls
 
-By default, `#[composable]` supplies providers and slots. Specify `context(SlotsOnly)` to keep just the slots used by operations such as `scope` and `remember`, or `context(ProvidersOnly)` to receive just the providers. Here `greeting` reads the locale through `#Providers`. The `Locale` key defines the Rust type of its value, and `call greeting()` forwards the caller's provider map.
+List the keys the function receives in `#[context]`. Use `Slots` for operations such as `scope` and `remember`, and `Providers` for the provider map. Here `greeting` reads the locale through `#Providers`. The `Locale` key defines the Rust type of its value, and `call greeting()` forwards the caller's provider map.
 
 ```rust
+use okinawa::Providers;
+
 struct Locale;
 
 impl ProviderKey for Locale {
     type Value = &'static str;
 }
 
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn greeting() -> &'static str {
     compose! {
         match #Providers.binding::<Locale>() {
@@ -642,25 +652,25 @@ fn greeting() -> &'static str {
 }
 ```
 
-To use a different locale in one part of the program, derive a child map and apply it with `with_context`. The `#[composable]` callback inherits the function's context schema and receives the bindings in effect where it runs. You can also give a callback its own `context(Schema)`.
+To use a different locale in one part of the program, derive a child map and apply it with `with_context`. The callback declares its own schema with `#[context(Providers)]` and receives the provider map active where it runs. The caller uses `ctx(Providers)` to give the closure the same schema.
 
 ```rust
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn with_locale(
     locale: &'static str,
-    #[composable] body: impl FnOnce() -> &'static str,
+    #[context(Providers)] body: impl FnOnce() -> &'static str,
 ) -> &'static str {
     compose! {
         let child = #Providers.with_binding::<Locale>(locale);
-        with_context { Providers: &child } { body() }
+        with_context { Providers: &child } { call body() }
     }
 }
 
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn greetings() -> (&'static str, &'static str) {
     compose! {
         let inherited = call greeting();
-        let localized = call with_locale("ru") with { call greeting() };
+        let localized = call with_locale("ru") with ctx(Providers) || { call greeting() };
         (inherited, localized)
     }
 }
@@ -677,10 +687,10 @@ A scope compares its saved context arguments individually. The provider map take
 
 ## Syntax extensions with plugins
 
-For a library built on Okinawa, choose the syntax and context that fit its domain. Extend the standard configuration with your own operations and typed context keys, or replace an operation's implementation. A procedural macro crate exports the resulting macros under names you choose. Here `PlusOne` adds `plus_one { ... }` to `view!`.
+For a library built on Okinawa, choose the syntax and context that fit its domain. Extend the standard configuration with your own operations and typed context keys, or replace an operation's implementation. A procedural macro crate exports the resulting macros under names you choose. The standard dialect includes `#Key`, `with_context`, `call`, `ctx`, and `with`. Here `PlusOne` adds `plus_one { ... }` to `custom_dsl!`.
 
 ```rust
-use otaru::prelude::{Engine, context};
+use otaru::prelude::{Engine, context_dsl};
 
 fn engine() -> syn::Result<Engine> {
     let mut engine = okinawa_dsl_standard::standard_for_caller()?;
@@ -688,13 +698,12 @@ fn engine() -> syn::Result<Engine> {
     Ok(engine)
 }
 
-context::declare_macros!(engine, attribute_name = widget, block_name = view);
+context_dsl::declare_context_block_macro!(engine, custom_dsl);
 ```
 
 ```rust
-#[extension_macros::widget(context(Empty))]
 fn next(value: u32) -> u32 {
-    view! { plus_one { value } }
+    extension_macros::custom_dsl!(context {}, { plus_one { value } })
 }
 ```
 
@@ -727,8 +736,12 @@ Okinawa — универсальная библиотека для деклар�
 
 Подключите крейт командой `cargo add okinawa`. В модуле `okinawa::prelude` собраны стандартные макросы, стейты, слоты и рекомпозеры. Okinawa требует Rust 1.95 или новее.
 
+В прелюдию также входит `Composable`, стандартный набор контекста из ключей `Providers` и `Slots`.
+
 ```rust
-#[composable]
+use okinawa::prelude::*;
+
+#[context(Composable)]
 fn sum_lists(a: ScopedRcState<Vec<u32>, DefaultChannel>, b: ScopedRcState<Vec<u32>, DefaultChannel>) -> u32 {
     compose! {
         let sum_a = scope { a.get().into_iter().sum::<u32>() };
@@ -742,10 +755,10 @@ fn sum_lists(a: ScopedRcState<Vec<u32>, DefaultChannel>, b: ScopedRcState<Vec<u3
 
 ## Запуск рекомпозера
 
-Стандартный `#[composable]` добавляет в конец списка параметров функции `&ProviderMap` и `&mut SlotGroupSession`.
+`#[context(Composable)]` добавляет в конец списка параметров функции `&ProviderMap` и `&mut SlotGroupSession`.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn root_composition(count: &ScopedRcState<u32, DefaultChannel>) -> u32 {
     compose! { count.get() * 2 }
 }
@@ -816,7 +829,7 @@ cargo run -p okinawa-examples
 `remember` вычисляет значение и сохраняет его в слоте. При рекомпозициях используется сохранённое значение, пока эта часть композиции существует и её ключи не меняются.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn counter_button() -> Button {
     compose! {
         let count = remember [] { ScopedRcState::<_, DefaultChannel>::new(0_u32) };
@@ -869,7 +882,7 @@ enum LabelCase {
     Lowercase,
 }
 
-#[composable]
+#[context(Composable)]
 fn panel_label(visible: bool, name: String, case: LabelCase) -> Option<Rc<String>> {
     compose! {
         if visible {
@@ -892,14 +905,14 @@ fn panel_label(visible: bool, name: String, case: LabelCase) -> Option<Rc<String
 В цикле помещайте операции со слотами в блок `key(item.id) { ... }`. У каждого ключа свои слоты, а ключи должны быть уникальны за весь проход цикла. Внутри блока `remember [name]` кэширует подпись до изменения имени.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn row_label(name: String) -> Rc<String> {
     compose! {
         remember [name] { Rc::new(name.to_uppercase()) }
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn rows(items: &[Item]) -> Vec<Rc<String>> {
     compose! {
         let mut result = Vec::new();
@@ -915,14 +928,14 @@ fn rows(items: &[Item]) -> Vec<Rc<String>> {
 
 Поменяйте две строки местами, и каждая сохранит свою подпись. Переименуйте одну, и только для неё подпись вычислится заново.
 
-Внутри `compose!` через `call` вызывается функция с `#[composable]` и автоматически получает нужный ей контекст. Здесь `row_label` получает текущих провайдеров и слоты своей строки.
+Внутри `compose!` через `call` вызывается функция с `#[context]` и автоматически получает нужный ей контекст. Здесь `row_label` получает текущих провайдеров и слоты своей строки.
 
 ## Сброс группы слотов через `reset`
 
 `reset(key) { ... }` выделяет блоку собственную группу слотов. Пока ключ тот же, блок использует прежнюю группу. При смене ключа блок получает новую группу и заново инициализирует сохранённые значения.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn document_editor(document_id: u32, text: String) -> Editor {
     compose! {
         let show_line_numbers = remember [] { ScopedRcState::<_, DefaultChannel>::new(true) };
@@ -939,12 +952,12 @@ fn document_editor(document_id: u32, text: String) -> Editor {
 
 ## Изоляция рекомпозиции с `scope`
 
-Вызов функции с `#[composable]` по умолчанию выполняется в текущем скоупе. Чтобы функция могла пересчитываться отдельно, оберните её вызов в `scope { ... }`.
+Вызов функции с `#[context]` по умолчанию выполняется в текущем скоупе. Чтобы функция могла пересчитываться отдельно, оберните её вызов в `scope { ... }`.
 
 Скоуп запоминает входные значения и результат последнего вычисления. Если входные значения не изменились и скоуп не требует рекомпозиции из-за изменения зависимости, он возвращает свой последний результат.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn counter_pair() -> (Button, Button) {
     compose! {
         let left = scope { call counter_button() };
@@ -968,7 +981,7 @@ fn counter_pair() -> (Button, Button) {
 `node` позволяет собрать результат композиции в дерево. Например, в дереве интерфейса одни ноды описывают отдельные элементы, а другие объединяют дочерние ноды. Каждая часть дерева может обновляться отдельно при изменении своих данных.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, DefaultChannel> {
     compose! {
         node_value { Some(count.get() * 2) }
@@ -981,7 +994,7 @@ fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, Default
 `collect()` читает стейт каждой ноды и собирает непустые значения в список в порядке добавления нод. Изменение любого из прочитанных стейтов ставит скоуп, вызвавший `collect()`, в очередь на рекомпозицию.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
         let output = call doubled(count);
@@ -1002,7 +1015,7 @@ assert_eq!(recomposer.recompose(), [2]);
 `node` объединяет дочерние ноды, а `emit` добавляет их в список. `collect()` обходит дочерние ноды в порядке добавления.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn counter_list(
     left: ScopedRcState<u32, DefaultChannel>,
     right: ScopedRcState<u32, DefaultChannel>,
@@ -1021,12 +1034,12 @@ fn counter_list(
 Если дочернюю ноду возвращает отдельная функция, добавьте её через `emit`. В `if` и `match` ноды добавляются из выбранной ветки. Цикл добавляет ноды в порядке обхода, а `key(id)` сохраняет связь ноды с элементом при перестановке.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn item_node(label: &'static str) -> ScopedNode<&'static str, DefaultChannel> {
     compose! { node_value { Some(label) } }
 }
 
-#[composable]
+#[context(Composable)]
 fn item_nodes(
     items: ScopedRcState<Vec<(u32, &'static str)>, DefaultChannel>,
 ) -> ScopedNode<&'static str, DefaultChannel> {
@@ -1051,7 +1064,7 @@ fn item_nodes(
 `node_with_result` собирает детей через `emit` и возвращает результат блока вместе с нодой. Вызов `call number_pair(3, 7)` возвращает ноду, из которой `collect()` соберёт `[3, 7]`, и максимальное число `7`.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn number_pair(left: u32, right: u32) -> (ScopedNode<u32, DefaultChannel>, u32) {
     compose! {
         node_with_result {
@@ -1066,7 +1079,7 @@ fn number_pair(left: u32, right: u32) -> (ScopedNode<u32, DefaultChannel>, u32) 
 Блок `node_value_with_result` возвращает пару `(Option<T>, R)`. Здесь `emit` добавляет лист и возвращает, удалось ли прочитать число. Для `"42"` вызов `collect()` даёт `[42]`, а для `"abc"` — `[0]`.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn number_or_zero(text: &'static str) -> ScopedNode<u32, DefaultChannel> {
     compose! {
         node {
@@ -1099,7 +1112,7 @@ impl LifecycleObserver for PageVisit {
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn page_visit(page: ScopedRcState<String, DefaultChannel>) {
     compose! {
         let page = page.get();
@@ -1118,7 +1131,7 @@ fn page_visit(page: ScopedRcState<String, DefaultChannel>) {
 Пока панель открыта, она получает данные из ленты. Это условие выражает обычный `if`, а `lifecycle []` хранит подписку, пока существует ветка.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn subscription(enabled: ScopedRcState<bool, DefaultChannel>, feed: Feed) -> Option<u32> {
     compose! {
         let count = remember [] { ScopedRcState::<_, DefaultChannel>::new(0_u32) };
@@ -1170,7 +1183,7 @@ impl LifecycleObserver for Subscription {
 `lifecycle` запускает загрузку превью при выборе элемента.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn preview(selected: ScopedRcState<u32, DefaultChannel>) -> Option<String> {
     compose! {
         let id = selected.get();
@@ -1229,24 +1242,24 @@ impl LifecycleObserver for PreviewTask {
 
 В запускаемом примере релей установлен, пока Tokio выполняет задачи. Программа показывает `Preview 2` после загрузки, переключается на элемент `3`, затем возвращается к элементу `2` до завершения загрузки.
 
-## Передача замыканий через `with`
+## Передача аргументов через `with`
 
-Внутри `compose!` запись `with { ... }` после вызова передаёт блок как замыкание в последнем аргументе. Синтаксис работает и с обычными Rust-функциями, и с композбл-вызовами.
+Внутри `compose!` суффикс `with` добавляет значение выражения последним аргументом. Блок после `with` выполняется до вызова. Чтобы передать лямбду, используйте `with || { ... }`.
 
 ```rust
 fn show_when(visible: bool, content: impl FnOnce() -> String) -> Option<String> {
     visible.then(content)
 }
 
-#[composable]
+#[context(Composable)]
 fn status_label(online: bool) -> Option<String> {
     compose! {
-        show_when(online) with { "Online".to_owned() }
+        show_when(online) with || { "Online".to_owned() }
     }
 }
 ```
 
-Этот вызов эквивалентен `show_when(online, || "Online".to_owned())`. Если у замыкания есть параметр, укажите его через `with |value| { ... }`. Несколько блоков `with` передают замыкания в том порядке, в котором они записаны.
+Этот вызов эквивалентен `show_when(online, || "Online".to_owned())`. Если у замыкания есть параметр, укажите его через `with |value| { ... }`. Несколько суффиксов `with` добавляют аргументы в порядке записи.
 
 ## Передача значений через провайдеры
 
@@ -1255,6 +1268,8 @@ fn status_label(online: bool) -> Option<String> {
 ### Обычное значение
 
 ```rust
+use okinawa::Providers;
+
 struct ToolbarTitle;
 
 impl ProviderKey for ToolbarTitle {
@@ -1267,7 +1282,7 @@ impl ProviderKey for TextSize {
     type Value = u32;
 }
 
-#[composable]
+#[context(Composable)]
 fn toolbar() -> (&'static str, u32) {
     compose! {
         let title = #Providers.binding::<ToolbarTitle>();
@@ -1280,7 +1295,7 @@ fn toolbar() -> (&'static str, u32) {
 `binding` возвращает копию значения, сохранённого по ключу.
 
 ```rust
-#[composable]
+#[context(Composable)]
 fn settings_toolbar(text_size: u32) -> (&'static str, u32) {
     compose! {
         provide {
@@ -1304,13 +1319,15 @@ fn settings_toolbar(text_size: u32) -> (&'static str, u32) {
 Чтобы изменение значения ставило в очередь на рекомпозицию только скоупы, которые его прочитали, оберните значение в стейт и обновляйте его через `set()`.
 
 ```rust
+use okinawa::Providers;
+
 struct LiveTextSize;
 
 impl ProviderKey for LiveTextSize {
     type Value = ScopedRcState<u32, DefaultChannel>;
 }
 
-#[composable]
+#[context(Composable)]
 fn text_size_label() -> String {
     compose! {
         let text_size = #Providers.binding::<LiveTextSize>();
@@ -1318,7 +1335,7 @@ fn text_size_label() -> String {
     }
 }
 
-#[composable]
+#[context(Composable)]
 fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
     compose! {
         let text_size = remember [] { ScopedRcState::<_, DefaultChannel>::new(16_u32) };
@@ -1338,16 +1355,18 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
 
 ## Типизированный контекст для вложенных вызовов
 
-По умолчанию `#[composable]` подключает провайдеры и слоты. Через `context(SlotsOnly)` можно оставить только слоты для операций вроде `scope` и `remember`, а через `context(ProvidersOnly)` — только провайдеры. Здесь `greeting` читает локаль через `#Providers`. Ключ `Locale` задаёт Rust-тип значения. При вызове `call greeting()` функция получает провайдеры из вызывающей композиции.
+Перечислите в `#[context]` ключи, которые получает функция. Для операций `scope` и `remember` нужны `Slots`, а для карты провайдеров — `Providers`. Здесь `greeting` читает локаль через `#Providers`. Ключ `Locale` задаёт Rust-тип значения. При вызове `call greeting()` функция получает провайдеры из вызывающей композиции.
 
 ```rust
+use okinawa::Providers;
+
 struct Locale;
 
 impl ProviderKey for Locale {
     type Value = &'static str;
 }
 
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn greeting() -> &'static str {
     compose! {
         match #Providers.binding::<Locale>() {
@@ -1358,25 +1377,25 @@ fn greeting() -> &'static str {
 }
 ```
 
-Для локальной смены языка можно переопределить провайдеры внутри блока через `with_context`. Замыкание с `#[composable]` наследует схему контекста функции, а значения получает из места вызова. При необходимости у замыкания можно задать свою схему через `context(Schema)`.
+Для локальной смены языка можно переопределить провайдеры внутри блока через `with_context`. Атрибут `#[context(Providers)]` задаёт отдельную схему замыкания. Оно получает карту провайдеров, которая действует в точке его вызова. Схема `ctx(Providers)` объявляет, какой контекст получает лямбда.
 
 ```rust
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn with_locale(
     locale: &'static str,
-    #[composable] body: impl FnOnce() -> &'static str,
+    #[context(Providers)] body: impl FnOnce() -> &'static str,
 ) -> &'static str {
     compose! {
         let child = #Providers.with_binding::<Locale>(locale);
-        with_context { Providers: &child } { body() }
+        with_context { Providers: &child } { call body() }
     }
 }
 
-#[composable(context(ProvidersOnly))]
+#[context(Providers)]
 fn greetings() -> (&'static str, &'static str) {
     compose! {
         let inherited = call greeting();
-        let localized = call with_locale("ru") with { call greeting() };
+        let localized = call with_locale("ru") with ctx(Providers) || { call greeting() };
         (inherited, localized)
     }
 }
@@ -1393,10 +1412,10 @@ fn greetings() -> (&'static str, &'static str) {
 
 ## Расширение синтаксиса плагинами
 
-Если вы строите свою библиотеку поверх Okinawa, можно подобрать синтаксис и контекст под её задачи. Дополните стандартную конфигурацию своими операциями и типизированными ключами контекста или замените реализацию операции. Крейт процедурных макросов экспортирует получившиеся макросы под выбранными вами именами. Здесь плагин `PlusOne` добавляет `plus_one { ... }` в `view!`.
+Если вы строите свою библиотеку поверх Okinawa, можно подобрать синтаксис и контекст под её задачи. Дополните стандартную конфигурацию своими операциями и типизированными ключами контекста или замените реализацию операции. Крейт процедурных макросов экспортирует получившиеся макросы под выбранными вами именами. В стандартную конфигурацию входят `#Key`, `with_context`, `call`, `ctx` и `with`. Здесь плагин `PlusOne` добавляет `plus_one { ... }` в `custom_dsl!`.
 
 ```rust
-use otaru::prelude::{Engine, context};
+use otaru::prelude::{Engine, context_dsl};
 
 fn engine() -> syn::Result<Engine> {
     let mut engine = okinawa_dsl_standard::standard_for_caller()?;
@@ -1404,13 +1423,12 @@ fn engine() -> syn::Result<Engine> {
     Ok(engine)
 }
 
-context::declare_macros!(engine, attribute_name = widget, block_name = view);
+context_dsl::declare_context_block_macro!(engine, custom_dsl);
 ```
 
 ```rust
-#[extension_macros::widget(context(Empty))]
 fn next(value: u32) -> u32 {
-    view! { plus_one { value } }
+    extension_macros::custom_dsl!(context {}, { plus_one { value } })
 }
 ```
 

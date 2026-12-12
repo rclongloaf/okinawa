@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 
-use otaru_context::compiler::{
+use okinawa_dsl_keys::Slots;
+use otaru_context_dsl::compiler::{
     ContextCompile,
-    ContextKey,
+    ContextEffects,
+    ContextFragmentExt,
+    ContextKeyRef,
     capture_plan,
-    contexts,
-    support_path,
-    uses_keys,
 };
 use otaru_engine::{
     CompileContext,
@@ -14,8 +14,8 @@ use otaru_engine::{
     Fragment,
     Operation,
     ParseContext,
-    Plugin,
     PluginId,
+    PrefixPlugin,
     binding_name,
     generated,
     take_word,
@@ -48,33 +48,23 @@ pub use keyed::{
     install_keyed_loops,
 };
 
-pub fn register_key(engine: &mut Engine, support: &syn::Path) -> Result<()> {
-    let context = support_path(engine)?.clone();
-    contexts(engine).register_key(ContextKey {
-        name: parse_quote!(Slots),
-        id: parse_quote!("okinawa::Slots"),
-        ty: parse_quote!(&mut #support::SlotGroupSession),
-        lookup: parse_quote!(#support::__okinawa_slots),
-        pass: parse_quote!(#context::__otaru_mut),
-        save: parse_quote!(#context::__otaru_no_snapshot),
-        restore: parse_quote!(#context::__otaru_no_snapshot),
-    })
-}
-
-pub fn install(engine: &mut Engine, support: syn::Path) -> Result<PluginId> {
+pub fn install(engine: &mut Engine, facade: syn::Path, runtime: syn::Path) -> Result<PluginId> {
+    let slots = ContextKeyRef::of::<Slots>(parse_quote!(#facade::Slots));
     engine.register_prefix(Remember {
-        support: support.clone(),
+        slots: slots.clone(),
+        runtime: runtime.clone(),
     })?;
     engine.register_prefix(Lifecycle {
-        support: support.clone(),
+        slots: slots.clone(),
+        runtime: runtime.clone(),
     })?;
     engine.register_prefix(Reset {
-        support: support.clone(),
+        slots: slots.clone(),
+        runtime: runtime.clone(),
     })?;
-    let slots = contexts(engine).key(&parse_quote!(Slots))?;
-    install_key(engine, slots.clone(), support.clone())?;
-    install_keyed_loops(engine, slots.clone(), support.clone());
-    Ok(install_control_flow(engine, slots, support))
+    install_key(engine, slots.clone(), runtime.clone())?;
+    install_keyed_loops(engine, slots.clone(), runtime.clone());
+    Ok(install_control_flow(engine, slots, runtime))
 }
 
 #[derive(Clone)]
@@ -90,10 +80,11 @@ enum RememberKeys {
 }
 
 struct Remember {
-    support: syn::Path,
+    slots: ContextKeyRef,
+    runtime: syn::Path,
 }
 
-impl Plugin for Remember {
+impl PrefixPlugin for Remember {
     type Parsed = CachedBody;
     fn keyword(&self) -> &'static str {
         "remember"
@@ -111,7 +102,7 @@ impl Plugin for Remember {
     }
 
     fn lower(&self, operation: CachedBody, cx: &mut CompileContext) -> Result<Expr> {
-        lower_cached(operation, cx, &self.support, false)
+        lower_cached(operation, cx, &self.slots, &self.runtime, false)
     }
 }
 
@@ -148,16 +139,18 @@ fn parse_cached(
         RememberKeys::All => Vec::new(),
     };
     fragments.push(Fragment::block(&body).in_callback());
-    Ok(Some(uses_keys(
-        Operation::new(CachedBody { keys, body }).with_fragments(fragments),
-        &["okinawa::Slots"],
-    )))
+    Ok(Some(
+        Operation::new(CachedBody { keys, body })
+            .with_fragments(fragments)
+            .annotate(ContextEffects::new().reads::<Slots>()),
+    ))
 }
 
 fn lower_cached(
     operation: CachedBody,
     cx: &mut CompileContext,
-    facade: &syn::Path,
+    slots: &ContextKeyRef,
+    runtime: &syn::Path,
     lifecycle: bool,
 ) -> Result<Expr> {
     let CachedBody { keys, body } = operation;
@@ -183,9 +176,8 @@ fn lower_cached(
     }
 
     cx.check_boundary(&body)?;
-    let slots = cx.context_key(&parse_quote!(Slots))?;
     let expression: Expr = parse_quote!(#body);
-    let uses_slots = cx.context_use(&expression, &slots);
+    let uses_slots = cx.context_use(&expression, slots);
     let invalid = Error::new_spanned(
         expression,
         "remember constructors cannot use slots from the enclosing session",
@@ -194,12 +186,12 @@ fn lower_cached(
         return Err(invalid);
     }
     let captures = if all {
-        capture_plan(cx, &body, &["okinawa::Slots"])?
+        capture_plan(cx, &body, &[slots.id()])
     } else {
         TokenStream::new()
     };
     let body = if lifecycle {
-        parse_quote!({ #facade::__LifecycleObserverHolder::new(#body) })
+        parse_quote!({ #runtime::__LifecycleObserverHolder::new(#body) })
     } else {
         body
     };
@@ -211,15 +203,16 @@ fn lower_cached(
     } else {
         quote!(explicit [#(#keys),*] body #body)
     };
+    let lookup = slots.lookup();
     let remembered = cx.emit(
-        &parse_quote!(#facade::__okinawa_remember_plugin),
-        quote!(check #predicate error {#diagnostic} constructor {#payload}),
+        &parse_quote!(#runtime::__okinawa_remember_plugin),
+        quote!(check #predicate error {#diagnostic} constructor { slots [#lookup] #payload }),
     )?;
     if lifecycle {
         let name = generated("observer");
         Ok(parse_quote!({
             let #name = #remembered;
-            #facade::__LifecycleOccurrence::occur(&#name);
+            #runtime::__LifecycleOccurrence::occur(&#name);
             #name
         }))
     } else {
@@ -228,10 +221,11 @@ fn lower_cached(
 }
 
 struct Lifecycle {
-    support: syn::Path,
+    slots: ContextKeyRef,
+    runtime: syn::Path,
 }
 
-impl Plugin for Lifecycle {
+impl PrefixPlugin for Lifecycle {
     type Parsed = CachedBody;
     fn keyword(&self) -> &'static str {
         "lifecycle"
@@ -249,7 +243,7 @@ impl Plugin for Lifecycle {
     }
 
     fn lower(&self, operation: CachedBody, cx: &mut CompileContext) -> Result<Expr> {
-        lower_cached(operation, cx, &self.support, true)
+        lower_cached(operation, cx, &self.slots, &self.runtime, true)
     }
 }
 
@@ -276,10 +270,11 @@ fn parse_key_block(input: ParseStream, cx: &ParseContext<'_>) -> Result<Option<K
 }
 
 struct Reset {
-    support: syn::Path,
+    slots: ContextKeyRef,
+    runtime: syn::Path,
 }
 
-impl Plugin for Reset {
+impl PrefixPlugin for Reset {
     type Parsed = KeyBlock;
     fn keyword(&self) -> &'static str {
         "reset"
@@ -296,22 +291,22 @@ impl Plugin for Reset {
         Ok(parse_key_block(input, cx)?.map(|block| {
             let fragments = [
                 Fragment::expression(&block.key),
-                Fragment::block(&block.body),
+                Fragment::block(&block.body).rebinds_key(&self.slots),
             ];
-            uses_keys(
-                Operation::new(block).with_fragments(fragments),
-                &["okinawa::Slots"],
-            )
+            Operation::new(block)
+                .with_fragments(fragments)
+                .annotate(ContextEffects::new().reads::<Slots>())
         }))
     }
 
     fn lower(&self, operation: KeyBlock, cx: &mut CompileContext) -> Result<Expr> {
         let key = cx.expression_plan(operation.key)?;
         let body = cx.block_plan(operation.body)?;
-        let facade = &self.support;
+        let runtime = &self.runtime;
+        let lookup = self.slots.lookup();
         cx.emit(
-            &parse_quote!(#facade::__okinawa_reset_plugin),
-            quote!(key #key body #body),
+            &parse_quote!(#runtime::__okinawa_reset_plugin),
+            quote!(slots [#lookup] key #key body #body),
         )
     }
 }

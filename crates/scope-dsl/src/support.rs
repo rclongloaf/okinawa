@@ -1,7 +1,11 @@
 use okinawa_scope_slots_tls::RecomposeScopeSlotGroupExt;
 use okinawa_slots::SlotGroupSession;
 #[doc(hidden)]
+pub use okinawa_slots_dsl as __slots_dsl;
+#[doc(hidden)]
 pub use otaru_context as __context;
+#[doc(hidden)]
+pub use otaru_context_dsl as __context_dsl;
 #[doc(hidden)]
 pub use otaru_protocol as __protocol;
 
@@ -23,48 +27,33 @@ where
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_scope_plugin {
-    (context $env:tt payload {
+    (payload {
+        slots $lookup:tt child $child:tt binding $binding:tt
         run $run:tt captures $captures:tt entry $entry:tt contexts $contexts:tt body $body:tt
     }) => {
-        $crate::__context::__otaru_capture_context! {
-            context $env captures $contexts then [$crate::__okinawa_scope_plugin]
-            state { context $env run $run captures $captures entry $entry body $body }
+        $crate::__context_dsl::__otaru_capture_context! {
+            captures $contexts then [$crate::__okinawa_scope_plugin]
+            state { slots $lookup child $child binding $binding run $run captures $captures entry $entry body $body }
         }
     };
     (@captured {
-        context $env:tt run $run:tt captures $captures:tt entry $entry:tt body $body:tt
-    } $contexts:tt) => {
-        $crate::__okinawa_scope_plugin! {
-            @find $env $contexts { context $env run $run captures $captures entry $entry body $body }
-        }
-    };
-    (@find [("okinawa::Slots" [$slots:ident] $pass:tt $save:tt $restore:tt) $($rest:tt)*]
-     $contexts:tt $plan:tt) => {
-        $crate::__okinawa_scope_plugin!(@emit [$slots] [$pass $save $restore] $contexts $plan)
-    };
-    (@find [$head:tt $($rest:tt)*] $contexts:tt $plan:tt) => {
-        $crate::__okinawa_scope_plugin!(@find [$($rest)*] $contexts $plan)
-    };
-    (@find [] $contexts:tt $plan:tt) => { ::core::compile_error!("scope requires the Slots context key") };
-    (
-        @emit [$parent:ident] [$slot_pass:tt $slot_save:tt $slot_restore:tt]
-        [$( ($key:tt [$name:ident] $pass:tt [$($save:tt)+] [$($restore:tt)+]) )*]
-        { context $env:tt run [$($run:tt)+] captures [$( [$capture:ident] $value:tt )*]
-          entry { $($entry:tt)* } body $body:tt }
-    ) => {{
+        slots $lookup:tt child [$child:ident] binding $binding:tt
+        run [$($run:tt)+] captures [$( [$capture:ident] $value:tt )*]
+        entry { $($entry:tt)* } body $body:tt
+    } [$( ($key:tt [$name:ident] {$witness:ident}) )*]) => {{
         let __input = (
-            $($crate::__protocol::render!(context $env plan $value),)*
-            $($($save)+!($name),)*
+            $($crate::__protocol::render!(plan $value),)*
+            $($crate::__context::__otaru_save($witness, &$name),)*
         );
-        $($run)+(&mut *$parent, __input, |($($capture,)* $($name,)*), __child_slots| {
+        let __slots = $crate::__slots_dsl::__okinawa_borrow_slots!($lookup);
+        $($run)+(__slots, __input, |($($capture,)* $($name,)*), $child| {
+            #[allow(unused_mut)]
+            let mut $child = $child;
             $($entry)*
-            $(let $name = $($restore)+!($name);)*
-            $crate::__protocol::render! {
-                context [
-                    ("okinawa::Slots" [__child_slots] $slot_pass $slot_save $slot_restore)
-                    $( ($key [$name] $pass [$($save)+] [$($restore)+]) )*
-                ]
-                plan $body
+            $(#[allow(unused_mut)] let mut $name = $crate::__context::__otaru_restore($witness, &$name);)*
+            $crate::__context::with_context! {
+                @bindings new [$binding $(($key [$name] {$witness}))*]
+                body { $crate::__protocol::render! { plan $body } }
             }
         })
     }};

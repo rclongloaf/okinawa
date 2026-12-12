@@ -6,10 +6,12 @@ Okinawa is a general-purpose declarative Rust library. Describe how to produce a
 cargo add okinawa
 ```
 
+The prelude includes `Composable`, the standard context set with `Providers` and `Slots`.
+
 ```rust
 use okinawa::prelude::*;
 
-#[composable]
+#[context(Composable)]
 fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> u32 {
     compose! { scope { count.get() * 2 } }
 }

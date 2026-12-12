@@ -1,18 +1,18 @@
 # okinawa-dsl
 
-The ready-to-use Okinawa dialect. Import `#[composable]` and `compose!` from this crate along with `ProviderMap`, `SlotGroup`, or `SlotGroupSession` when you need them.
+The ready-to-use Okinawa dialect. Import `context` and `compose!` from this crate along with `ProviderMap`, `SlotGroup`, or `SlotGroupSession` when you need them.
 
 ## Functions and blocks
 
-- `#[composable]` adds the context parameters in the function's schema. The standard default is `Composition`, with `Providers` followed by `Slots`. Other standard schemas are `ProvidersOnly`, `SlotsOnly`, and `Empty`.
-- Inside `compose! { ... }`, read a context key with `#Providers` or `#Slots` and call another marked function with `call function(...)`. `with_context { Key: value } { ... }` changes bindings for the inner block.
+- Import `Composable` from `okinawa_dsl` to use the standard `Providers + Slots` set. `#[context(Composable)]` adds both context arguments to the function’s signature. List keys and sets joined by `+` to form other schemas. Use `#[context()]` for an empty schema.
+- Inside `compose! { ... }`, import `Providers` and `Slots` to read them as `#Providers` or `#Slots` and call another marked function with `call function(...)`. `with_context { Key: value } { ... }` changes bindings for the inner block.
 - Use ordinary Rust blocks inside `compose!`. Each branch, loop, and nested block can already use the DSL.
-- A callback parameter marked `#[composable]` inherits the enclosing function's schema unless it specifies `context(Schema)`. Pass a closure as an ordinary argument or append it with `with`.
+- Declare a callback’s schema on the parameter with `#[context(Providers)]`. The callback receives the bindings active where it runs. Pass it as `ctx(Providers) |value| { ... }` or append it with `with ctx(Providers) |value| { ... }`. The `call` operation supplies the context of the function itself.
 
 A standalone block takes its initial context explicitly. The optional list after `context { ... }` names locals that capture analysis can see.
 
 ```rust
-use okinawa_dsl::{SlotGroup, compose};
+use okinawa_dsl::{SlotGroup, Slots, compose};
 
 let group = SlotGroup::new();
 let offset = 7_u32;

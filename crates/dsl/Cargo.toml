@@ -12,8 +12,10 @@ description = "Standard declarative composition macros for Okinawa"
 profiling = ["dep:tracing", "okinawa-dsl-macros/profiling"]
 
 [dependencies]
+okinawa-dsl-keys = { workspace = true }
 okinawa-dsl-macros = { workspace = true }
 otaru-protocol = { workspace = true }
+otaru-context-dsl = { workspace = true, features = ["support"] }
 otaru-context = { workspace = true, features = ["support"] }
 okinawa-node-dsl = { workspace = true, features = ["support"] }
 okinawa-provider-dsl = { workspace = true, features = ["support"] }

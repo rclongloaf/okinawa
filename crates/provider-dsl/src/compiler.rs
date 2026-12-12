@@ -1,9 +1,13 @@
-use otaru_context::compiler::{
-    ContextCompile,
-    ContextKey,
-    contexts,
-    support_path,
-    uses_keys,
+use std::collections::HashSet;
+
+use okinawa_dsl_keys::{
+    Providers,
+    Slots,
+};
+use otaru_context_dsl::compiler::{
+    ContextEffects,
+    ContextFragmentExt,
+    ContextKeyRef,
 };
 use otaru_engine::{
     CompileContext,
@@ -11,11 +15,10 @@ use otaru_engine::{
     Fragment,
     Operation,
     ParseContext,
-    Plugin,
+    PrefixPlugin,
     generated,
 };
 use quote::quote;
-use std::collections::HashSet;
 use syn::{
     Block,
     Error,
@@ -31,26 +34,14 @@ use syn::{
     parse_quote,
 };
 
-pub fn register_key(engine: &mut Engine, support: &syn::Path) -> Result<()> {
-    let context = support_path(engine)?.clone();
-    contexts(engine).register_key(ContextKey {
-        name: parse_quote!(Providers),
-        id: parse_quote!("okinawa::Providers"),
-        ty: parse_quote!(&#support::ProviderMap),
-        lookup: parse_quote!(#support::__okinawa_providers),
-        pass: parse_quote!(#context::__otaru_shared),
-        save: parse_quote!(#support::__okinawa_save_providers),
-        restore: parse_quote!(#context::__otaru_borrow_saved),
-    })
-}
-
-pub fn install(engine: &mut Engine, support: syn::Path) -> Result<()> {
-    engine.register_prefix(Provide { support })?;
+pub fn install(engine: &mut Engine, facade: syn::Path, runtime: syn::Path) -> Result<()> {
+    engine.register_prefix(Provide { facade, runtime })?;
     Ok(())
 }
 
 struct Provide {
-    support: syn::Path,
+    facade: syn::Path,
+    runtime: syn::Path,
 }
 
 #[derive(Clone)]
@@ -59,7 +50,7 @@ struct Provision {
     body: Block,
 }
 
-impl Plugin for Provide {
+impl PrefixPlugin for Provide {
     type Parsed = Provision;
 
     fn block_form(&self) -> bool {
@@ -97,7 +88,7 @@ impl Plugin for Provide {
                     return Err(Error::new_spanned(key, "duplicate provider key"));
                 }
                 bindings.parse::<Token![:]>()?;
-                values.push((key, bindings.parse::<Expr>()?));
+                values.push((key, cx.rewrite_expression(bindings.parse()?)?));
                 if !bindings.is_empty() {
                     bindings.parse::<Token![,]>()?;
                 }
@@ -109,21 +100,27 @@ impl Plugin for Provide {
         let fragments = bindings
             .iter()
             .map(|(_, value)| Fragment::expression(value))
-            .chain(std::iter::once(Fragment::block(&body)))
+            .chain(std::iter::once(
+                Fragment::block(&body).rebinds::<Providers>(),
+            ))
             .collect::<Vec<_>>();
-        Ok(Some(uses_keys(
-            Operation::new(Provision { bindings, body }).with_fragments(fragments),
-            &["okinawa::Slots", "okinawa::Providers"],
-        )))
+        let effects = ContextEffects::new().reads::<Slots>().reads::<Providers>();
+        Ok(Some(
+            Operation::new(Provision { bindings, body })
+                .with_fragments(fragments)
+                .annotate(effects),
+        ))
     }
 
     fn lower(&self, operation: Provision, cx: &mut CompileContext) -> Result<Expr> {
-        let providers = cx.context_key(&parse_quote!(Providers))?;
-        let slots = cx.context_key(&parse_quote!(Slots))?;
+        let facade = &self.facade;
+        let runtime = &self.runtime;
+        let providers = ContextKeyRef::of::<Providers>(parse_quote!(#facade::Providers));
+        let slots = ContextKeyRef::of::<Slots>(parse_quote!(#facade::Slots));
         let child = generated("provided");
         let entry = providers.binding(&child);
-        let parent_lookup = &providers.lookup;
-        let slots_lookup = &slots.lookup;
+        let parent_lookup = providers.lookup();
+        let slots_lookup = slots.lookup();
 
         let mut bindings = Vec::new();
         let mut names = Vec::new();
@@ -139,9 +136,8 @@ impl Plugin for Provide {
             |tail, name| quote!((::core::clone::Clone::clone(&#name), #tail)),
         );
         let body = cx.block_plan(operation.body)?;
-        let facade = &self.support;
         cx.emit(
-            &parse_quote!(#facade::__okinawa_provide_plugin),
+            &parse_quote!(#runtime::__okinawa_provide_plugin),
             quote! {
                 parent [#parent_lookup] slots [#slots_lookup]
                 bindings [#(#bindings)*] values [#values]

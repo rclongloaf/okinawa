@@ -2,44 +2,32 @@
 pub use okinawa_provider::ProviderKey as __ProviderKey;
 pub use okinawa_provider::ProviderMap;
 #[doc(hidden)]
+pub use okinawa_slots_dsl as __slots_dsl;
+#[doc(hidden)]
 pub use otaru_context as __context;
 #[doc(hidden)]
 pub use otaru_protocol as __protocol;
-otaru_context::declare_context_key!(
-    __okinawa_providers_lookup as __okinawa_providers,
-    Providers,
-    "okinawa::Providers"
-);
-
-#[doc(hidden)]
-#[macro_export]
-macro_rules! __okinawa_save_providers {
-    ($name:ident) => {
-        $crate::ProviderMap::clone($name)
-    };
-}
-
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_provide_plugin {
-    (context $env:tt payload {
+    (payload {
         parent [$($parent:tt)+] slots [$($slots:tt)+]
         bindings [$( ($name:ident [$key:ty] $value:tt) )+] values [$values:expr]
         child [$child:ident] entry $entry:tt body $body:tt
     }) => {{
         $(let $name: <$key as $crate::__ProviderKey>::Value =
-            $crate::__protocol::render!(context $env plan $value);)+
-        let __parent = $crate::__context::__otaru_read! {
-            context $env payload { lookup [$($parent)+] }
+            $crate::__protocol::render!(plan $value);)+
+        let __parent = $crate::__context::__otaru_read_current! {
+            key [$($parent)+]
         };
-        let $child = &$crate::__context::__otaru_read! {
-            context $env payload { lookup [$($slots)+] }
-        }.remember_keyed(
+        #[allow(unused_mut)]
+        let mut $child = &$crate::__slots_dsl::__okinawa_borrow_slots!([$($slots)+]).remember_keyed(
             ($crate::ProviderMap::clone(__parent), $values),
             || __parent $(.with_binding::<$key>($name))+,
         );
-        $crate::__context::__otaru_overlay! {
-            context $env payload { bind [] replace [([$($parent)+] $entry)] body $body }
+        $crate::__context::with_context! {
+            @bindings merge [$entry]
+            body { $crate::__protocol::render! { plan $body } }
         }
     }};
 }

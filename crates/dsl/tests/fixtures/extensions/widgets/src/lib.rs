@@ -1,59 +1,47 @@
-use extension_macros::widget;
-
-framework::declare_context_key!(
-    __fixture_locale_lookup as __fixture_locale,
+pub use extension_keys::{
+    ExtraSlots,
     Locale,
-    "fixture::Locale"
-);
+};
+use extension_macros::custom_dsl;
+pub use extension_macros::{
+    ExtraSlots,
+    Locale,
+};
+pub use framework::Slots;
+use framework::context;
 
-#[macro_export]
-macro_rules! __locale_pass {
-    ($name:ident) => {
-        $name
-    };
-}
-
-#[macro_export]
-macro_rules! __locale_save {
-    ($name:ident) => {
-        $name.to_owned()
-    };
-}
-
-#[macro_export]
-macro_rules! __locale_restore {
-    ($name:ident) => {
-        $name.as_str()
-    };
-}
-
-#[widget(context(LocaleOnly))]
+#[context(support = ::framework::__context_support, Locale)]
 pub fn caption(mut value: u32) -> u32 {
-    view! {
+    custom_dsl! {
         value += #Locale.len() as u32;
     }
     value
 }
 
-#[widget(context(SlotsOnly))]
-pub fn panel(#[widget(context(Localized))] body: impl FnOnce(u32) -> u32) -> u32 {
-    view! {
-        with_context { Locale: "fr" } { body(3) }
+#[context(support = ::framework::__context_support, Slots)]
+pub fn panel(#[context(Locale + Slots)] body: impl FnOnce(u32) -> u32) -> u32 {
+    custom_dsl! {
+        with_context { Locale: "fr" } { call body(3) }
     }
 }
 
-framework::declare_context_key!(
-    __fixture_extra_slots_lookup as __fixture_extra_slots,
-    ExtraSlots,
-    "fixture::ExtraSlots"
-);
-
-#[widget(context(ExtraSlotsOnly))]
+#[context(support = ::framework::__context_support, ExtraSlots)]
 pub fn extra_row() -> u32 {
-    view! { #ExtraSlots.remember(|| 4) }
+    custom_dsl! { #ExtraSlots.remember(|| 4) }
 }
 
-#[widget(context(SlotsOnly))]
+#[context(support = ::framework::__context_support, Slots)]
 pub fn ordinary_row() -> u32 {
-    view! { remember [] { 20 } }
+    custom_dsl! { remember [] { 20 } }
+}
+
+#[doc(hidden)]
+pub use framework::__protocol;
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! emit {
+    (payload { $plan:tt }) => {
+        1 + $crate::__protocol::render! { plan $plan }
+    };
 }

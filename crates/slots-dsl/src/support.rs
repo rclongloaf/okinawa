@@ -11,54 +11,63 @@ pub use okinawa_slots::{
 #[doc(hidden)]
 pub use otaru_context as __context;
 #[doc(hidden)]
+pub use otaru_context_dsl as __context_dsl;
+#[doc(hidden)]
 pub use otaru_protocol as __protocol;
 
-otaru_context::declare_context_key!(
-    __okinawa_slots_lookup as __okinawa_slots,
-    Slots,
-    "okinawa::Slots"
-);
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __okinawa_borrow_slots {
+    ($lookup:tt) => {
+        $crate::__context::__otaru_with_binding! {
+            lookup $lookup then [$crate::__okinawa_borrow_slots] state {}
+        }
+    };
+    (binding [$slots:ident] state {}) => {
+        &mut *$slots
+    };
+}
 
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_remember_plugin {
-    (context $env:tt payload { check $check:tt error $error:tt constructor $constructor:tt }) => {
-        $crate::__protocol::test! { context $env predicate $check then [$crate::__okinawa_remember_plugin]
-            state { @constructor context $env error $error body $constructor } }
+    (payload { check $check:tt error $error:tt constructor $constructor:tt }) => {
+        $crate::__protocol::test! { predicate $check then [$crate::__okinawa_remember_plugin]
+            state { @constructor error $error body $constructor } }
     };
-    (result yes state { @constructor context $env:tt error $error:tt body $constructor:tt }) => { $error };
-    (result no state { @constructor context $env:tt error $error:tt body $constructor:tt }) => {
-        $crate::__okinawa_remember_plugin! { context $env payload $constructor }
+    (result yes state { @constructor error $error:tt body $constructor:tt }) => { $error };
+    (result no state { @constructor error $error:tt body $constructor:tt }) => {
+        $crate::__okinawa_remember_plugin! { payload $constructor }
     };
-    (context $env:tt payload { explicit [] body $body:tt }) => {
-        $crate::__context::__otaru_read! { context $env payload { lookup [$crate::__okinawa_slots] } }.remember(||
-            $crate::__protocol::render!(context $env plan $body))
+    (payload { slots $slots:tt explicit [] body $body:tt }) => {
+        $crate::__okinawa_borrow_slots!($slots).remember(||
+            $crate::__protocol::render!(plan $body))
     };
-    (context $env:tt payload { explicit [$($key:tt),+] body $body:tt }) => {
-        $crate::__context::__otaru_read! { context $env payload { lookup [$crate::__okinawa_slots] } }.remember_keyed(
+    (payload { slots $slots:tt explicit [$($key:tt),+] body $body:tt }) => {
+        $crate::__okinawa_borrow_slots!($slots).remember_keyed(
             ($(::core::clone::Clone::clone(&$key),)+),
             || {
                 $(#[allow(unused_variables)] let $key = ::core::clone::Clone::clone(&$key);)+
-                $crate::__protocol::render!(context $env plan $body)
+                $crate::__protocol::render!(plan $body)
             },
         )
     };
-    (context $env:tt payload { all $keys:tt contexts $contexts:tt body $body:tt }) => {
-        $crate::__context::__otaru_capture_context! {
-            context $env captures $contexts then [$crate::__okinawa_remember_plugin]
-            state { context $env keys $keys body $body }
+    (payload { slots $slots:tt all $keys:tt contexts $contexts:tt body $body:tt }) => {
+        $crate::__context_dsl::__otaru_capture_context! {
+            captures $contexts then [$crate::__okinawa_remember_plugin]
+            state { slots $slots keys $keys body $body }
         }
     };
-    (@captured { context $env:tt keys [$($capture:ident),*] body $body:tt }
-     [$( ($key:tt [$name:ident] $pass:tt [$($save:tt)+] [$($restore:tt)+]) )*]) => {{
-        $(let $name = $($save)+!($name);)*
+    (@captured { slots $slots:tt keys [$($capture:ident),*] body $body:tt }
+     [$( ($key:tt [$name:ident] {$witness:ident}) )*]) => {{
+        $(let $name = $crate::__context::__otaru_save($witness, &$name);)*
         $crate::__remember_captured!(
-            $crate::__context::__otaru_read! { context $env payload { lookup [$crate::__okinawa_slots] } },
+            $crate::__okinawa_borrow_slots!($slots),
             [$($capture,)* $($name,)*] => {
-                $(let $name = $($restore)+!($name);)*
-                $crate::__protocol::render! {
-                    context [$( ($key [$name] $pass [$($save)+] [$($restore)+]) )*]
-                    plan $body
+                $(#[allow(unused_mut)] let mut $name = $crate::__context::__otaru_restore($witness, &$name);)*
+                $crate::__context::with_context! {
+                    @bindings new [$(($key [$name] {$witness}))*]
+                    body { $crate::__protocol::render! { plan $body } }
                 }
             }
         )
@@ -68,74 +77,68 @@ macro_rules! __okinawa_remember_plugin {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_reset_plugin {
-    (context $env:tt payload { key $key:tt body $body:tt }) => {{
-        let __key = $crate::__protocol::render!(context $env plan $key);
-        let __group = $crate::__context::__otaru_read! { context $env payload { lookup [$crate::__okinawa_slots] } }
-            .remember_keyed(__key, $crate::SlotGroup::new);
-        let mut __session = __group.open();
-        let __slots = &mut __session;
-        $crate::__okinawa_slots! {
-            @remove [$crate::__okinawa_slots] $env kept [] then [$crate::__okinawa_render_in_slots]
-            args { slots [__slots] body $body }
-        }
-    }};
-}
-
-#[doc(hidden)]
-#[macro_export]
-macro_rules! __okinawa_render_in_slots {
-    (context [$($remaining:tt)*] payload { slots [$slots:ident] body $body:tt }) => {
-        $crate::__protocol::render! {
-            context [
-                ("okinawa::Slots" [$slots] [$crate::__context::__otaru_mut] [$crate::__context::__otaru_no_snapshot] [$crate::__context::__otaru_no_snapshot])
-                $($remaining)*
-            ]
-            plan $body
+    (payload { slots $slots:tt key $key:tt body $body:tt }) => {
+        $crate::__context::__otaru_current_record! {
+            lookup $slots then [$crate::__okinawa_reset_plugin]
+            state { lookup $slots key $key body $body }
         }
     };
+    (@selected { lookup $lookup:tt key $key:tt body $body:tt }
+     [($id:tt [$previous:ident] $witness:tt)]) => {{
+        let __key = $crate::__protocol::render!(plan $key);
+        let __group = (&mut *$previous).remember_keyed(__key, $crate::SlotGroup::new);
+        let mut __session = __group.open();
+        #[allow(unused_mut)]
+        let mut __slots = &mut __session;
+        $crate::__context::with_context! {
+            @bindings merge [($id [__slots] $witness)]
+            body { $crate::__protocol::render! { plan $body } }
+        }
+    }};
+    (@selected $state:tt []) => { ::core::compile_error!("reset requires Slots") };
 }
 
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_match_group {
-    (context $env:tt payload { lookup [$($lookup:tt)+] mode [$mode:ident]
+    (payload { lookup $lookup:tt mode [$mode:ident]
       guard $guard:tt guard_error $guard_error:tt uses $uses:tt
       body $body:tt }) => {
-        $($lookup)+! { @record [$($lookup)+] $env then [$crate::__okinawa_match_group]
-            state { context $env mode [$mode] guard $guard guard_error $guard_error
-                    uses $uses body $body } }
+        $crate::__context::__otaru_current_record! {
+            lookup $lookup then [$crate::__okinawa_match_group]
+            state { mode [$mode] guard $guard guard_error $guard_error uses $uses body $body }
+        }
     };
-    (@selected { context $env:tt mode [$mode:ident] guard $guard:tt guard_error $guard_error:tt
+    (@selected { mode [$mode:ident] guard $guard:tt guard_error $guard_error:tt
                  uses $uses:tt body $body:tt } []) => {
-        $crate::__okinawa_match_group! { @render no context $env mode [$mode] body $body }
+        $crate::__okinawa_match_group! { @render no mode [$mode] body $body }
     };
-    (@selected { context $env:tt mode [$mode:ident] guard $guard:tt guard_error $guard_error:tt
+    (@selected { mode [$mode:ident] guard $guard:tt guard_error $guard_error:tt
                  uses $uses:tt body $body:tt } [$entry:tt]) => {
-        $crate::__protocol::test! { context $env predicate $guard then [$crate::__okinawa_match_group]
-            state { @guard context $env mode [$mode] guard_error $guard_error
-                    uses $uses body $body } }
+        $crate::__protocol::test! { predicate $guard then [$crate::__okinawa_match_group]
+            state { @guard mode [$mode] guard_error $guard_error uses $uses body $body } }
     };
-    (result yes state { @guard context $env:tt mode [$mode:ident] guard_error $guard_error:tt
+    (result yes state { @guard mode [$mode:ident] guard_error $guard_error:tt
                         uses $uses:tt body $body:tt }) => { $guard_error };
-    (result no state { @guard context $env:tt mode [$mode:ident] guard_error $guard_error:tt
+    (result no state { @guard mode [$mode:ident] guard_error $guard_error:tt
                        uses $uses:tt body $body:tt }) => {
-        $crate::__protocol::test! { context $env predicate $uses then [$crate::__okinawa_match_group]
-            state { @body context $env mode [$mode] body $body } }
+        $crate::__protocol::test! { predicate $uses then [$crate::__okinawa_match_group]
+            state { @body mode [$mode] body $body } }
     };
-    (result yes state { @body context $env:tt mode [$mode:ident] body $body:tt }) => {
-        $crate::__okinawa_match_group! { @render yes context $env mode [$mode] body $body }
+    (result yes state { @body mode [$mode:ident] body $body:tt }) => {
+        $crate::__okinawa_match_group! { @render yes mode [$mode] body $body }
     };
-    (result no state { @body context $env:tt mode [$mode:ident] body $body:tt }) => {
-        $crate::__okinawa_match_group! { @render no context $env mode [$mode] body $body }
+    (result no state { @body mode [$mode:ident] body $body:tt }) => {
+        $crate::__okinawa_match_group! { @render no mode [$mode] body $body }
     };
-    (@render $grouped:ident context $env:tt mode [$mode:ident] body $body:tt) => {{
+    (@render $grouped:ident mode [$mode:ident] body $body:tt) => {{
         $crate::__okinawa_match_group! { @define [$] $mode $grouped }
-        $crate::__protocol::render! { context $env plan $body }
+        $crate::__protocol::render! { plan $body }
     }};
     (@define [$d:tt] $mode:ident no) => {
         macro_rules! $mode {
-            (context $d env:tt payload { lookup $d lookup:tt index $d index:tt body $d body:tt }) => {
-                $crate::__protocol::render! { context $d env plan $d body }
+            (payload { lookup $d lookup:tt index $d index:tt body $d body:tt }) => {
+                $crate::__protocol::render! { plan $d body }
             };
         }
     };
@@ -149,41 +152,48 @@ macro_rules! __okinawa_match_group {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_case {
-    (context $env:tt payload { lookup [$($lookup:tt)+] index [$index:expr] body $body:tt }) => {
-        $($lookup)+! { @record [$($lookup)+] $env then [$crate::__okinawa_case]
-            state { context $env lookup [$($lookup)+] index [$index] body $body } }
+    (payload { lookup $lookup:tt index $index:tt body $body:tt }) => {
+        $crate::__context::__otaru_current_record! {
+            lookup $lookup then [$crate::__okinawa_case]
+            state { lookup $lookup index $index body $body }
+        }
     };
-    (@selected { context $env:tt lookup [$($lookup:tt)+] index [$index:expr] body $body:tt }
-     [($key:tt [$previous:ident] $pass:tt $save:tt $restore:tt)]) => {{
+    (@selected { lookup $lookup:tt index [$index:expr] body $body:tt }
+     [($id:tt [$previous:ident] $witness:tt)]) => {{
         let mut __cases = (&mut *$previous).match_group().open();
         let mut __session = __cases.open_case($index);
-        let __slots = &mut __session;
-        $($lookup)+! { @remove [$($lookup)+] $env kept [] then [$crate::__okinawa_case]
-            args { binding ($key [__slots] $pass $save $restore) body $body } }
+        #[allow(unused_mut)]
+        let mut __slots = &mut __session;
+        $crate::__context::with_context! {
+            @bindings merge [($id [__slots] $witness)]
+            body { $crate::__protocol::render! { plan $body } }
+        }
     }};
-    (context [$($rest:tt)*] payload { binding $binding:tt body $body:tt }) => {
-        $crate::__protocol::render! { context [$binding $($rest)*] plan $body }
+    (@selected $state:tt []) => {
+        ::core::compile_error!("missing slot context in branch")
     };
 }
 
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_check_loop {
-    (context $env:tt payload { predicate $predicate:tt error $error:tt body $body:tt }) => {
-        $crate::__protocol::test! { context $env predicate $predicate then [$crate::__okinawa_check_loop]
-            state { context $env error $error body $body } }
+    (payload { predicate $predicate:tt error $error:tt body $body:tt }) => {
+        $crate::__protocol::test! { predicate $predicate then [$crate::__okinawa_check_loop]
+        state { error $error body $body } }
     };
-    (result yes state { context $env:tt error $error:tt body $body:tt }) => { $error };
-    (result no state { context $env:tt error $error:tt body $body:tt }) => {
-        $crate::__protocol::render! { context $env plan $body }
+    (result yes state { error $error:tt body $body:tt }) => {
+        $error
+    };
+    (result no state { error $error:tt body $body:tt }) => {
+        $crate::__protocol::render! { plan $body }
     };
 }
 
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_open_keyed {
-    (context $env:tt payload { lookup $lookup:tt }) => {
-        $crate::__context::__otaru_read! { context $env payload { lookup $lookup } }
+    (payload { lookup $lookup:tt }) => {
+        $crate::__okinawa_borrow_slots!($lookup)
             .keyed_group()
             .open()
     };
@@ -192,24 +202,25 @@ macro_rules! __okinawa_open_keyed {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_mask_slots {
-    (context $env:tt payload { lookup [$($lookup:tt)+] body $body:tt }) => {
-        $($lookup)+! {
-            @remove [$($lookup)+] $env kept [] then [$crate::__okinawa_mask_slots] args { body $body }
+    (payload { lookup $lookup:tt body $body:tt }) => {
+        $crate::__context::with_context! {
+            @without lookup $lookup body { $crate::__protocol::render! { plan $body } }
         }
-    };
-    (context $env:tt payload { body $body:tt }) => {
-        $crate::__protocol::render! { context $env plan $body }
     };
 }
 
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __okinawa_key_entry {
-    (context [$($env:tt)*] payload {
-        group [$group:ident] guard [$guard:ident] slots [$slots:ident] binding $binding:tt key $key:tt body $body:tt
+    (payload {
+        group [$group:ident] guard [$guard:ident] slots [$slots:ident] lookup $lookup:tt
+        binding $binding:tt key $key:tt body $body:tt
     }) => {{
-        let mut $guard = $group.open_key($crate::__protocol::render! { context [$($env)*] plan $key });
-        let $slots = &mut $guard;
-        $crate::__protocol::render! { context [$binding $($env)*] plan $body }
+        let mut $guard = $group.open_key($crate::__protocol::render! { plan $key });
+        #[allow(unused_mut)]
+        let mut $slots = &mut $guard;
+        $crate::__context::with_context! {
+            @bindings merge [$binding] body { $crate::__protocol::render! { plan $body } }
+        }
     }};
 }

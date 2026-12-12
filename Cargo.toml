@@ -5,6 +5,7 @@ members = [
     "crates/arc-state-provider",
     "crates/arc-state-tls",
     "crates/dsl",
+    "crates/dsl-keys",
     "crates/dsl/macros",
     "crates/dsl-standard",
     "crates/examples",
@@ -48,6 +49,7 @@ okinawa-arc-state = { path = "crates/arc-state", version = "0.1.0" }
 okinawa-arc-state-provider = { path = "crates/arc-state-provider", version = "0.1.0" }
 okinawa-arc-state-tls = { path = "crates/arc-state-tls", version = "0.1.0" }
 okinawa-dsl = { path = "crates/dsl", version = "0.1.0" }
+okinawa-dsl-keys = { path = "crates/dsl-keys", version = "0.1.0" }
 okinawa-dsl-macros = { path = "crates/dsl/macros", version = "0.1.0" }
 okinawa-dsl-standard = { path = "crates/dsl-standard", version = "0.1.0" }
 okinawa-graph = { path = "crates/graph", version = "0.1.0" }
@@ -74,10 +76,11 @@ okinawa-slots = { path = "crates/slots", version = "0.1.0" }
 okinawa-slots-dsl = { path = "crates/slots-dsl", version = "0.1.0" }
 okinawa-tracked-slots = { path = "crates/tracked-slots", version = "0.1.0" }
 okinawa-tracked-slots-tls = { path = "crates/tracked-slots-tls", version = "0.1.0" }
-otaru = { version = "0.2.0", default-features = false }
-otaru-context = "0.2.0"
-otaru-engine = "0.2.0"
-otaru-protocol = "0.2.0"
+otaru = { version = "0.4.0", default-features = false }
+otaru-context = { version = "0.4.0", default-features = false }
+otaru-context-dsl = "0.4.0"
+otaru-engine = "0.4.0"
+otaru-protocol = "0.4.0"
 rpds = "1.2.1"
 slotmap = "1"
 typed-tls = "1.1.0"

@@ -13,9 +13,8 @@ provide {
 
 Each expression is evaluated once per execution, in order, against the surrounding context. The block reuses its child map while the parent map and the supplied values compare equal. Pass an existing state handle as a value to let readers react to its updates.
 
-- Enable `compiler` and call `compiler::register_key` before registering schemas that include `Providers`.
-- Call `compiler::install` to register `provide`. It uses both `Providers` and `Slots`.
-- Enable `support` to expose the map type and the lookup and snapshot helpers used by the generated code.
-- Inside a block with this key, `#Providers.binding::<K>()` reads a binding. Use `with_context { Providers: &child } { ... }` when you already have a map to pass to nested calls.
+- Enable `compiler` and register `provide` with `compiler::install(&mut engine, facade, runtime)`. The facade exports the `Providers` and `Slots` companions.
+- Enable `support` for the generated code. Pass the path to the support crate as `runtime`, for example `::okinawa_dsl::__provider_dsl`.
+- Import `Providers` from the dialect facade. Inside a block with this key, `#Providers.binding::<K>()` reads a binding. Use `with_context { Providers: &child } { ... }` when you already have a map to pass to nested calls.
 
-[Provider map semantics](../provider/README.md) · [Registration](src/compiler.rs) · [Passing context](https://github.com/rclongloaf/otaru/blob/v0.2.0/crates/context/README.md#context-and-calls)
+[Provider map semantics](../provider/README.md) · [Registration](src/compiler.rs) · [Passing context](https://github.com/rclongloaf/otaru/blob/main/crates/context-dsl/README.md#context-and-calls)
