@@ -41,7 +41,7 @@ checksum = "f8ca58f447f06ed17d5fc4043ce1b10dd205e060fb3ce5b979b8ed8e59ff3f79"
 
 [[package]]
 name = "okinawa"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-arc-state",
  "okinawa-arc-state-provider",
@@ -68,11 +68,11 @@ dependencies = [
 
 [[package]]
 name = "okinawa-arc-state"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "okinawa-arc-state-provider"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-arc-state",
  "okinawa-arc-state-tls",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-arc-state-tls"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-arc-state",
  "typed-tls",
@@ -91,7 +91,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-dsl"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-dsl-keys",
  "okinawa-dsl-macros",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-dsl-keys"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-provider",
  "okinawa-slots",
@@ -125,7 +125,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-dsl-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-dsl-keys",
  "okinawa-dsl-standard",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-dsl-standard"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-node-dsl",
  "okinawa-provider-dsl",
@@ -155,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-examples"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-dsl",
  "okinawa-lifecycle",
@@ -173,15 +173,15 @@ dependencies = [
 
 [[package]]
 name = "okinawa-graph"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "okinawa-lifecycle"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "okinawa-lifecycle-tls"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-lifecycle",
  "okinawa-slots",
@@ -190,14 +190,14 @@ dependencies = [
 
 [[package]]
 name = "okinawa-node"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-rc-state",
 ]
 
 [[package]]
 name = "okinawa-node-dsl"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-dsl-keys",
  "okinawa-node-tls",
@@ -215,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-node-tls"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-node",
  "okinawa-rc-state",
@@ -226,14 +226,14 @@ dependencies = [
 
 [[package]]
 name = "okinawa-provider"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rpds",
 ]
 
 [[package]]
 name = "okinawa-provider-dsl"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-dsl-keys",
  "okinawa-provider",
@@ -248,7 +248,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-rc-recomposer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-lifecycle",
  "okinawa-lifecycle-tls",
@@ -270,11 +270,11 @@ dependencies = [
 
 [[package]]
 name = "okinawa-rc-state"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "okinawa-rc-state-provider"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-provider",
  "okinawa-rc-state",
@@ -285,7 +285,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-rc-state-tls"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-rc-state",
  "typed-tls",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-rc-state-tls-default"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-rc-state",
  "okinawa-rc-state-tls",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-rc-state-tls-relay"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-rc-state",
  "okinawa-rc-state-tls",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-rc-state-tls-relay-slotmap"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-rc-state",
  "okinawa-rc-state-tls",
@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-recomposer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-graph",
  "okinawa-lifecycle",
@@ -335,11 +335,11 @@ dependencies = [
 
 [[package]]
 name = "okinawa-scope"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "okinawa-scope-dsl"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-dsl-keys",
  "okinawa-scope-slots-tls",
@@ -356,7 +356,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-scope-slots-tls"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-lifecycle",
  "okinawa-lifecycle-tls",
@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-scope-tls"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-scope",
  "typed-tls",
@@ -378,11 +378,11 @@ dependencies = [
 
 [[package]]
 name = "okinawa-slots"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "okinawa-slots-dsl"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-dsl-keys",
  "okinawa-lifecycle",
@@ -399,7 +399,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-tracked-slots"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-lifecycle",
  "okinawa-slots",
@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "okinawa-tracked-slots-tls"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-lifecycle-tls",
  "okinawa-slots",
@@ -416,11 +416,11 @@ dependencies = [
 
 [[package]]
 name = "okinawa-tree"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "okinawa-tree-compose"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "okinawa-dsl-keys",
  "okinawa-dsl-macros",
