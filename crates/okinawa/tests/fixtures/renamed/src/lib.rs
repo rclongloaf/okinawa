@@ -11,7 +11,7 @@ mod tests {
 
     #[context(Composable)]
     fn collected(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
-        compose! { call doubled(count).collect() }
+        compose! { (call(Composable) doubled(count)).iter().collect::<Vec<_>>() }
     }
 
     #[test]

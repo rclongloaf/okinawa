@@ -7,7 +7,7 @@ provide {
     Locale: "en",
     TextSize: 16,
 } {
-    call toolbar()
+    call(Composable) toolbar()
 }
 ```
 

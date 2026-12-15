@@ -95,11 +95,11 @@ fn early_transfers_and_unkeyed_composition_loops_are_diagnosed() {
     for (tokens, expected) in [
         (quote! { restartable { return 4; } }, "callback boundary"),
         (
-            quote! { restartable { call consume(return 4); } },
+            quote! { restartable { call(Slots) consume(return 4); } },
             "callback boundary",
         ),
         (
-            quote! { node { restartable { emit call child(); } } },
+            quote! { node { restartable { emit call(Slots) child(); } } },
             "emit requires an enclosing node block in the same scope",
         ),
         (
@@ -123,7 +123,7 @@ fn call_captures_ordinary_arguments_and_preserves_rust_uses_of_the_word() {
         let identity = call::identity;
         let plain = call(input);
 
-        call widgets::label::<String>(identity(plain), title)
+        call(Slots) widgets::label::<String>(identity(plain), title)
     })
     .unwrap();
 
@@ -174,7 +174,7 @@ fn block_forms_remain_valid_statements_without_semicolons() {
 #[test]
 fn field_colons_allow_dsl_but_path_separators_and_methods_do_not() {
     let body = quote! {
-        Result { value: remember all { 3 }, other: restartable { call produce() } };
+        Result { value: remember all { 3 }, other: restartable { call(Providers) produce() } };
         module::remember { value: 1 };
         object.remember(|| 2);
     };
@@ -224,7 +224,7 @@ fn block_forms_allow_match_arms_without_trailing_commas() {
     let body = quote! {
         match value {
             Some(value) => reset(value) {
-                with_context { Providers: &new } { restartable { call produce(value) } }
+                with_context { Providers: &new } { restartable { call(Providers) produce(value) } }
             }
             None => remember [] { 0 }
         }
@@ -278,7 +278,7 @@ fn enclosing_scope_observes_initial_captures_as_well_as_explicit_keys() {
 fn nested_explicit_composition_context_is_an_enclosing_scope_input() {
     let body = block(quote! {
         with_context { Providers: other_providers } {
-            restartable { call leaf(value) }
+            restartable { call(Slots) leaf(value) }
         };
     })
     .unwrap();
@@ -334,7 +334,7 @@ fn reserved_names_and_argument_suffixes_report_the_conflicting_syntax() {
         panic!("expected a reserved name diagnostic for call");
     };
     assert!(
-        error.to_string().contains("`call` is reserved here"),
+        error.to_string().contains("write call(Key + Set)"),
         "{error}"
     );
 }
@@ -343,7 +343,7 @@ fn reserved_names_and_argument_suffixes_report_the_conflicting_syntax() {
 fn with_rejects_unbraced_bodies_even_when_the_expression_contains_a_block() {
     for tokens in [
         quote!(apply(40) with |x| x + { 2 }),
-        quote!(call apply(40) with |x| x + 2),
+        quote!(call(Slots) apply(40) with |x| x + 2),
     ] {
         let Err(error) = block(tokens) else {
             panic!("expected an unbraced closure body diagnostic");

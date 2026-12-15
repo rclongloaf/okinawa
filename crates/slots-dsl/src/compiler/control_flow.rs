@@ -9,8 +9,6 @@ use otaru_engine::{
     PluginId,
     Predicate,
     TransformContext,
-    condition_names,
-    pattern_names,
 };
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -55,9 +53,7 @@ impl ExprTransformPlugin for SlotControlFlow {
         let (body_uses, guard_uses, message) = match expr {
             Expr::If(value) => {
                 let then = &value.then_branch;
-                let mut names = Vec::new();
-                condition_names(&value.cond, &mut names);
-                let mut uses = cx.context_use_in(&parse_quote!(#then), key, &names, &[]);
+                let mut uses = cx.context_use(&parse_quote!(#then), key);
                 let guard_uses = cx.context_use(&value.cond, key);
                 if let Some((_, other)) = &value.else_branch {
                     uses.or(cx.context_use(other, key));
@@ -72,11 +68,9 @@ impl ExprTransformPlugin for SlotControlFlow {
                 let mut uses = Predicate::known(false);
                 let mut guards = Predicate::known(false);
                 for arm in &value.arms {
-                    let mut names = Vec::new();
-                    pattern_names(&arm.pat, &mut names);
-                    uses.or(cx.context_use_in(&arm.body, key, &names, &arm.attrs));
+                    uses.or(cx.context_use_in(&arm.body, key, &arm.attrs));
                     if let syn::Pat::Guard(pattern) = &arm.pat {
-                        guards.or(cx.context_use_in(&pattern.guard, key, &names, &arm.attrs));
+                        guards.or(cx.context_use_in(&pattern.guard, key, &arm.attrs));
                     }
                 }
                 (uses, guards, "match guards cannot use the slot context")

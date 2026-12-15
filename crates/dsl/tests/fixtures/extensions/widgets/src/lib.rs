@@ -8,7 +8,10 @@ pub use extension_macros::{
     Locale,
 };
 pub use framework::Slots;
-use framework::context;
+use framework::{
+    context,
+    ctx_args,
+};
 
 #[context(support = ::framework::__context_support, Locale)]
 pub fn caption(mut value: u32) -> u32 {
@@ -19,9 +22,9 @@ pub fn caption(mut value: u32) -> u32 {
 }
 
 #[context(support = ::framework::__context_support, Slots)]
-pub fn panel(#[context(Locale + Slots)] body: impl FnOnce(u32) -> u32) -> u32 {
+pub fn panel(body: ctx_args!(Locale + Slots, impl FnOnce(u32) -> u32)) -> u32 {
     custom_dsl! {
-        with_context { Locale: "fr" } { call body(3) }
+        with_context { Locale: "fr" } { call(Locale + Slots) body(3) }
     }
 }
 

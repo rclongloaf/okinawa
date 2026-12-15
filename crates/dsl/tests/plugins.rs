@@ -1,10 +1,13 @@
 use std::rc::Rc;
 
 use okinawa_dsl::{
+    Composable,
     Providers,
     Slots,
     compose,
     context,
+    ctx_args,
+    ctx_trait,
 };
 use okinawa_provider::{
     ProviderKey,
@@ -34,17 +37,19 @@ impl RcStateChannel for Events {}
 
 mod widgets {
     use super::{
+        Composable,
         Number,
         Providers,
         Slots,
         context,
+        ctx_args,
     };
 
     #[context(Providers + Slots)]
-    pub fn panel(number: u32, #[context(Providers + Slots)] body: impl FnOnce(u32) -> u32) -> u32 {
+    pub fn panel(number: u32, body: ctx_args!(Composable, impl FnOnce(u32) -> u32)) -> u32 {
         compose! {
             let child = #Providers.with_binding::<Number>(number);
-            with_context { Providers: &child } { call body(3) }
+            with_context { Providers: &child } { call(Composable) body(3) }
         }
     }
 
@@ -70,10 +75,10 @@ fn application(offset: u32) -> (u32, u32, u32) {
     compose! {
         let before = #Providers.binding::<Number>();
         let result = restartable {
-            let title = call show(11) with ctx(Providers + Slots) |index| {
-                restartable { call caption(index + offset) }
+            let title = call(Composable) show(11) with ctx(Providers + Slots) |index| {
+                restartable { call(Providers) caption(index + offset) }
             };
-            title + call footer()
+            title + call(Slots) footer()
         };
         (before, result, #Providers.binding::<Number>())
     }
@@ -214,12 +219,11 @@ fn remember_all_saves_the_context_key_it_reads() {
     assert_eq!(*slots.enter(|slots| run(&second, slots)), 9);
 }
 
+ctx_trait!(trait ProviderCallback = Providers, FnOnce(u32) -> u32);
+
 #[context(Providers)]
-fn named_callback<F>(value: u32, #[context(Providers)] callback: F) -> u32
-where
-    F: FnOnce(u32) -> u32,
-{
-    compose! { call callback(value) }
+fn named_callback<F: ProviderCallback>(value: u32, callback: F) -> u32 {
+    compose! { call(Providers) callback(value) }
 }
 
 #[test]
@@ -241,7 +245,7 @@ fn ordinary_names_and_generic_callback_bounds_keep_their_rust_meaning() {
     let providers = 4_u32;
     let map = ProviderMap::new().with_binding::<Number>(10);
     let result = compose!(context { Providers: &map }, {
-        call named_callback(providers, ctx(Providers) |slots| { slots + #Providers.binding::<Number>() })
+        call(Providers) named_callback(providers, ctx(Providers) |slots| { slots + #Providers.binding::<Number>() })
     });
     assert_eq!(result, 14);
 }
@@ -275,8 +279,8 @@ fn condition(value: u32) -> bool {
 }
 
 #[context(Slots)]
-fn invoke_with_slots(#[context(Slots)] body: impl FnOnce() -> u32) -> u32 {
-    compose! { call body() }
+fn invoke_with_slots(body: ctx_args!(Slots, impl FnOnce() -> u32)) -> u32 {
+    compose! { call(Slots) body() }
 }
 
 #[context(Providers)]
@@ -290,32 +294,32 @@ fn flow_with_mixed_call_schemas() -> (u32, u32, u32) {
         let mut sum = 0;
         for number in [1, 2, 3] {
             use widgets::caption as label;
-            if !(call condition(number)) {
-                sum += call label(number);
+            if !(call(Providers) condition(number)) {
+                sum += call(Providers) label(number);
             } else {
                 continue;
             }
         }
         for number in [1, 2] {
-            key(call caption(number)) {
+            key(call(Providers) caption(number)) {
                 sum += remember [number] { number };
             }
         }
         let via_match = match 2 {
-            found if call condition(found) => call caption(found),
-            _ => call footer(),
+            found if call(Providers) condition(found) => call(Providers) caption(found),
+            _ => call(Slots) footer(),
         };
-        let via_callback = if call condition(2) {
-            call invoke_with_slots(ctx(Slots) || { call footer() })
+        let via_callback = if call(Providers) condition(2) {
+            call(Slots) invoke_with_slots(ctx(Slots) || { call(Slots) footer() })
         } else {
-            call invoke_without_slots(|| call footer())
+            call(Providers) invoke_without_slots(|| call(Slots) footer())
         };
         (sum, via_match, via_callback)
     }
 }
 
 #[test]
-fn late_schema_resolves_local_aliases_conditions_and_callback_bodies() {
+fn explicit_schemas_work_in_control_flow_and_callback_bodies() {
     let slots = okinawa_dsl::SlotGroup::new();
     let providers = ProviderMap::new().with_binding::<Number>(2);
     assert_eq!(
@@ -331,13 +335,13 @@ fn disabled_calls_are_never_probed_and_control_heads_keep_plain_rust() {
         compose!(context { Slots: slots }, {
             for _ in [()] {
                 #[cfg(any())]
-                call unavailable();
+                call(Slots) unavailable();
             }
             macro_rules! sentinel {
                 (#Slots) => { 10 };
             }
             if visible {
-                call footer()
+                call(Slots) footer()
             } else {
                 sentinel!(#Slots)
             }
@@ -349,13 +353,15 @@ fn disabled_calls_are_never_probed_and_control_heads_keep_plain_rust() {
 
 #[context(Providers + Slots)]
 fn shadowed_imports_in_branches(show_caption: bool) -> u32 {
+    use Slots as BranchContext;
     use widgets::footer as label;
     compose! {
         let result = if show_caption {
+            use Providers as BranchContext;
             use widgets::caption as label;
-            call label(1)
+            call(BranchContext) label(1)
         } else {
-            call label()
+            call(BranchContext) label()
         };
         let tail = remember [] { 10 };
         result + tail
@@ -483,10 +489,10 @@ fn ordinary_and_keyed_loops_accept_composable_iterables() {
         compose! {
             let mut plain = 0;
             let mut keyed = 0;
-            for number in call numbers() {
+            for number in call(Providers) numbers() {
                 plain += number;
             }
-            for number in call numbers() {
+            for number in call(Providers) numbers() {
                 key(number) {
                     keyed += remember [number] { number };
                 }
@@ -515,10 +521,10 @@ fn let_else_keeps_the_binding_and_the_diverging_dsl_in_scope() {
     #[context()]
     fn read(present: bool) -> u32 {
         compose! {
-            let Some(number) = call optional_number(present) else {
-                return call passthrough(4);
+            let Some(number) = optional_number(present) else {
+                return passthrough(4);
             };
-            call passthrough(number)
+            passthrough(number)
         }
     }
 
@@ -529,7 +535,7 @@ fn let_else_keeps_the_binding_and_the_diverging_dsl_in_scope() {
     fn update(value: &mut Option<String>) {
         compose! {
             let Some(ref mut text) = *value else {
-                call passthrough(4);
+                passthrough(4);
                 return;
             };
             text.push('!');
@@ -543,7 +549,7 @@ fn let_else_keeps_the_binding_and_the_diverging_dsl_in_scope() {
     #[context()]
     fn update_indexed(values: &mut [Option<String>]) {
         compose! {
-            let Some(ref mut text) = values[call passthrough(0) as usize] else {
+            let Some(ref mut text) = values[passthrough(0) as usize] else {
                 return;
             };
             text.push('?');
@@ -561,10 +567,10 @@ fn match_arm_keeps_the_entire_expression_after_a_composable_call() {
     fn answer(value: u32) -> u32 {
         compose! {
             match value {
-                0 => call passthrough(4) + 2,
-                1 => call optional_number(true).unwrap_or_default(),
-                2 => call passthrough(3),
-                | 3 if value == 3 => call passthrough(5),
+                0 => passthrough(4) + 2,
+                1 => optional_number(true).unwrap_or_default(),
+                2 => passthrough(3),
+                | 3 if value == 3 => passthrough(5),
                 _ => 0,
             }
         }
@@ -582,7 +588,7 @@ fn sibling_calls_and_repeated_schema_queries_fit_the_default_recursion_limit() {
                 compose! {
                     let mut sum = 0;
                     {
-                        $(sum += std::convert::identity(call passthrough($number));)+
+                        $(sum += std::convert::identity(passthrough($number));)+
                     }
                     sum
                 }
@@ -593,7 +599,7 @@ fn sibling_calls_and_repeated_schema_queries_fit_the_default_recursion_limit() {
                 compose! {
                     let mut sum = 0;
                     if visible {
-                        $(sum += call caption($number);)+
+                        $(sum += call(Providers) caption($number);)+
                     }
                     sum
                 }
@@ -615,7 +621,7 @@ fn sibling_calls_and_repeated_schema_queries_fit_the_default_recursion_limit() {
 }
 
 #[test]
-fn independent_schema_probes_fit_the_default_recursion_limit() {
+fn repeated_call_schemas_fit_the_default_recursion_limit() {
     macro_rules! distinct_calls {
         ($($name:ident),+) => {
             $(
@@ -630,13 +636,13 @@ fn independent_schema_probes_fit_the_default_recursion_limit() {
                 compose! {
                     let mut sum = 0;
                     if visible {
-                        $(sum += call $name();)+
+                        $(sum += call(Providers) $name();)+
                     }
                     let mut mixed = 0;
                     if visible {
-                        $(mixed += call $name();)+
-                        mixed += call footer();
-                        mixed += call passthrough(3);
+                        $(mixed += call(Providers) $name();)+
+                        mixed += call(Slots) footer();
+                        mixed += passthrough(3);
                     }
                     (sum, mixed)
                 }
@@ -675,7 +681,7 @@ fn rust_macros_can_use_the_same_names_as_internal_markers() {
     #[context()]
     fn call() -> u32 {
         compose! {
-            let first = call passthrough(1);
+            let first = passthrough(1);
             first + __dsl_operation!(0) + __dsl_emission!(0)
         }
     }
@@ -684,23 +690,23 @@ fn rust_macros_can_use_the_same_names_as_internal_markers() {
 
 #[test]
 fn cfg_can_remove_a_call_to_a_contextual_fn_once() {
-    #[okinawa_dsl::context_args]
-    fn forward(#[context()] callback: impl FnOnce() -> u32) -> u32 {
+    #[context(Providers)]
+    fn forward(callback: ctx_args!(Providers, impl FnOnce() -> u32)) -> u32 {
         compose! {
             #[cfg(any())]
-            call callback();
-            call callback()
+            call(Providers) callback();
+            call(Providers) callback()
         }
     }
 
-    assert_eq!(forward(|| 10), 10);
+    assert_eq!(forward(|_| 10, &ProviderMap::new()), 10);
 }
 
 #[test]
 fn remember_all_tracks_context_passed_to_a_local_callback() {
     #[context(Providers + Slots)]
-    fn cached(#[context(Providers)] body: fn() -> u32) -> Rc<u32> {
-        compose! { remember all { Rc::new(call body()) } }
+    fn cached(body: ctx_args!(Providers, fn() -> u32)) -> Rc<u32> {
+        compose! { remember all { Rc::new(call(Providers) body()) } }
     }
 
     let slots = okinawa_dsl::SlotGroup::new();
@@ -742,7 +748,7 @@ fn callback_shadowing_follows_let_chains_and_rust_configuration() {
     #[context(Providers)]
     fn render(
         value: Option<fn() -> u32>,
-        #[context(Providers)] callback: impl FnOnce() -> u32,
+        callback: ctx_args!(Providers, impl FnOnce() -> u32),
     ) -> u32 {
         compose! {
             #[cfg(any())]
@@ -750,7 +756,7 @@ fn callback_shadowing_follows_let_chains_and_rust_configuration() {
             if let Some(callback) = value && callback() == 3 {
                 callback()
             } else {
-                call callback()
+                call(Providers) callback()
             }
         }
     }
@@ -769,7 +775,7 @@ fn a_cached_constructor_uses_the_context_required_by_a_composable_call() {
 
     #[context(Providers + Slots)]
     fn cached() -> Rc<u32> {
-        compose! { remember all { Rc::new(call lookup()) } }
+        compose! { remember all { Rc::new(call(Providers) lookup()) } }
     }
 
     let slots = okinawa_dsl::SlotGroup::new();

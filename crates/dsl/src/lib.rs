@@ -2,9 +2,9 @@
 //!
 //! `#[context(Composable)]` declares the standard context set `Providers + Slots`.
 //! Import `Providers` or `Slots` when reading or binding those keys.
-//! Use `#Key` to read a binding and `call function(...)` to invoke a composable.
-//! An attribute such as `#[context(Providers)]` on a callback declares
-//! the keys it receives when invoked.
+//! Use `#Key` to read a binding and `call(Composable) function(...)` to invoke a
+//! composable that takes this set. Use `ctx_args!(Providers, impl FnOnce())` to
+//! add context arguments to a callback type.
 //!
 //! `with_context { Key: value } { ... }` replaces context for the block.
 //! `provide { Key: value } { ... }` memoizes a child provider map for the block.
@@ -55,8 +55,6 @@ pub use okinawa_dsl_macros::{
     Slots,
     compose,
     context,
-    context_args,
-    context_fields,
 };
 
 otaru_context::context_set!(pub Composable = Providers + Slots);
@@ -69,6 +67,8 @@ pub use okinawa_slots_dsl::{
 pub use otaru_context::{
     call,
     ctx,
+    ctx_args,
+    ctx_trait,
     val,
     with_context,
     with_current_context,

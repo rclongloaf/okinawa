@@ -12,6 +12,7 @@ use okinawa_dsl::{
     Providers,
     SlotGroup,
     context,
+    ctx_args,
 };
 use okinawa_lifecycle::LifecycleObserver;
 use okinawa_node_tls::ScopedNode;
@@ -87,8 +88,8 @@ fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, Default
 #[context(Composable)]
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
-        let output = call doubled(count);
-        restartable { output.collect() }
+        let output = call(Composable) doubled(count);
+        restartable { output.iter().collect::<Vec<_>>() }
     }
 }
 
@@ -136,7 +137,7 @@ fn rows(items: &[Item]) -> Vec<Rc<String>> {
         let mut result = Vec::new();
         for item in items {
             key(item.id) {
-                result.push(call row_label(item.name.clone()));
+                result.push(call(Composable) row_label(item.name.clone()));
             }
         }
         result
@@ -412,19 +413,19 @@ fn greeting() -> &'static str {
 #[context(Providers)]
 fn with_locale(
     locale: &'static str,
-    #[context(Providers)] body: impl FnOnce() -> &'static str,
+    body: ctx_args!(Providers, impl FnOnce() -> &'static str),
 ) -> &'static str {
     compose! {
         let child = #Providers.with_binding::<Locale>(locale);
-        with_context { Providers: &child } { call body() }
+        with_context { Providers: &child } { call(Providers) body() }
     }
 }
 
 #[context(Providers)]
 fn greetings() -> (&'static str, &'static str) {
     compose! {
-        let inherited = call greeting();
-        let localized = call with_locale("ru") with ctx(Providers) || { call greeting() };
+        let inherited = call(Providers) greeting();
+        let localized = call(Providers) with_locale("ru") with ctx(Providers) || { call(Providers) greeting() };
         (inherited, localized)
     }
 }

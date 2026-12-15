@@ -5,9 +5,9 @@ The ready-to-use Okinawa dialect. Import `context` and `compose!` from this crat
 ## Functions and blocks
 
 - Import `Composable` from `okinawa_dsl` to use the standard `Providers + Slots` set. `#[context(Composable)]` adds both context arguments to the function’s signature. List keys and sets joined by `+` to form other schemas. Use `#[context()]` for an empty schema.
-- Inside `compose! { ... }`, import `Providers` and `Slots` to read them as `#Providers` or `#Slots` and call another marked function with `call function(...)`. `with_context { Key: value } { ... }` changes bindings for the inner block.
+- Inside `compose! { ... }`, import `Providers` and `Slots` to read them as `#Providers` or `#Slots`. To call a function, give `call` the function’s schema in the same order as in `#[context]`, for example `call(Composable) function(...)`. In ordinary Rust, write `call!(Composable, function(...))`. `with_context { Key: value } { ... }` changes bindings for the inner block.
 - Use ordinary Rust blocks inside `compose!`. Each branch, loop, and nested block can already use the DSL.
-- Declare a callback’s schema on the parameter with `#[context(Providers)]`. The callback receives the bindings active where it runs. Pass it as `ctx(Providers) |value| { ... }` or append it with `with ctx(Providers) |value| { ... }`. The `call` operation supplies the context of the function itself.
+- Declare the callback type with `ctx_args!(Providers, impl FnOnce(u32))`. Pass a closure as `ctx(Providers) |value| { ... }` or append it with `with ctx(Providers) |value| { ... }`. Inside the receiving function, `call(Providers) body(value)` supplies the provider map that is active at that point.
 
 A standalone block takes its initial context explicitly. The optional list after `context { ... }` names locals that capture analysis can see.
 

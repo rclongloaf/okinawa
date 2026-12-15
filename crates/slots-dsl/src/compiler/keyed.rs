@@ -15,10 +15,8 @@ use otaru_engine::{
     Predicate,
     PrefixPlugin,
     TransformContext,
-    condition_names,
     configuration_attributes,
     expression_attributes,
-    pattern_names,
 };
 use quote::quote;
 use syn::{
@@ -142,18 +140,10 @@ impl ExprTransformPlugin for Loops {
 
     fn transform(&self, expr: &mut Expr, transform: &mut TransformContext<'_, '_>) -> Result<()> {
         let cx = transform.analysis();
-        let (body, names, guard) = match &*expr {
-            Expr::ForLoop(loop_) => {
-                let mut names = Vec::new();
-                pattern_names(&loop_.pat, &mut names);
-                (&loop_.body, names, None)
-            }
-            Expr::While(loop_) => {
-                let mut names = Vec::new();
-                condition_names(&loop_.cond, &mut names);
-                (&loop_.body, names, Some(&*loop_.cond))
-            }
-            Expr::Loop(loop_) => (&loop_.body, Vec::new(), None),
+        let (body, guard) = match &*expr {
+            Expr::ForLoop(loop_) => (&loop_.body, None),
+            Expr::While(loop_) => (&loop_.body, Some(&*loop_.cond)),
+            Expr::Loop(loop_) => (&loop_.body, None),
             _ => unreachable!(),
         };
 
@@ -171,7 +161,7 @@ impl ExprTransformPlugin for Loops {
             label: None,
             block: body.clone(),
         });
-        let mut uses = cx.context_use_in(&body, &slots, &names, &[]);
+        let mut uses = cx.context_use(&body, &slots);
         if let Some(guard) = guard {
             uses.or(cx.context_use(guard, &slots));
         }

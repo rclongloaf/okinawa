@@ -1,4 +1,4 @@
-//! Producer-filled output nodes with explicit, observed collection of their items.
+//! Producer-filled output nodes with explicit observation during traversal.
 
 #![forbid(unsafe_code)]
 
@@ -13,6 +13,10 @@ use std::{
     hash::{
         Hash,
         Hasher,
+    },
+    iter::{
+        FusedIterator,
+        from_fn,
     },
     rc::Rc,
 };
@@ -71,8 +75,8 @@ where
 impl<T> Eq for NodeValue<T> where T: Clone + Eq + 'static {}
 
 /// A stable output channel allocated by the caller and filled by a producer.
-/// Its identity can be linked before its value exists. Collection reads all
-/// reachable nodes directly without calling their producers or parent scopes.
+/// Its identity can be linked before its value exists. Iteration reads nodes
+/// directly after their producers have run or validated cached results.
 pub struct Node<T>
 where
     T: Clone + PartialEq + 'static,
@@ -109,12 +113,13 @@ where
         self.state.set_with_listener(value, listener);
     }
 
-    /// Collects ordered items after all producers have run or validated caches.
-    /// Reports each visited state to the listener; no scopes/lifecycles are used.
-    /// Repeated DAG links repeat their output, ancestor cycles panic.
-    /// Time O(visited nodes/items), traversal storage O(depth), plus the output.
-    #[track_caller]
-    pub fn collect_with_listener(&self, listener: &dyn RcStateListener) -> Vec<T> {
+    /// Yields leaf values in child order and reports each visited state to `listener`.
+    /// Repeated links yield repeated values. Ancestor cycles panic when visited.
+    /// Traversal storage grows with the depth of the tree.
+    pub fn iter_with_listener<'a>(
+        &self,
+        listener: &'a dyn RcStateListener,
+    ) -> impl FusedIterator<Item = T> + use<'a, T> {
         struct Branch<T>
         where
             T: Clone + PartialEq + 'static,
@@ -124,62 +129,62 @@ where
             depth: usize,
         }
 
-        let mut output = Vec::new();
         let mut branches = Vec::<Branch<T>>::new();
         let mut ancestors = Vec::new();
         let mut active = HashSet::new();
-        let mut node = self.clone();
+        let mut pending = Some(self.clone());
 
-        loop {
-            let key = node.key();
-            assert!(
-                !active.contains(&key),
-                "okinawa_node.contract: output node cycle"
-            );
+        from_fn(move || {
+            while let Some(node) = pending.take() {
+                let key = node.key();
+                assert!(
+                    !active.contains(&key),
+                    "okinawa_node.contract: output node cycle"
+                );
 
-            let child = match node.get_with_listener(listener) {
-                NodeValue::Empty => None,
-                NodeValue::Value(item) => {
-                    output.push(item);
-                    None
-                }
-                NodeValue::Child(child) => Some(child),
-                NodeValue::Children(children) => {
-                    let first = children.first().cloned();
-                    if children.len() > 1 {
-                        branches.push(Branch {
-                            children,
-                            next: 1,
-                            depth: ancestors.len() + 1,
-                        });
+                let (child, item) = match node.get_with_listener(listener) {
+                    NodeValue::Empty => (None, None),
+                    NodeValue::Value(item) => (None, Some(item)),
+                    NodeValue::Child(child) => (Some(child), None),
+                    NodeValue::Children(children) => {
+                        let first = children.first().cloned();
+                        if children.len() > 1 {
+                            branches.push(Branch {
+                                children,
+                                next: 1,
+                                depth: ancestors.len() + 1,
+                            });
+                        }
+                        (first, None)
                     }
-                    first
-                }
-            };
-
-            if let Some(child) = child {
-                active.insert(key.clone());
-                ancestors.push(key);
-                node = child;
-                continue;
-            }
-
-            // Only nodes with remaining siblings need a traversal frame.
-            loop {
-                let Some(branch) = branches.last_mut() else {
-                    return output;
                 };
-                for ancestor in ancestors.drain(branch.depth..) {
-                    active.remove(&ancestor);
+
+                if let Some(child) = child {
+                    active.insert(key.clone());
+                    ancestors.push(key);
+                    pending = Some(child);
+                    continue;
                 }
-                if let Some(child) = branch.children.get(branch.next) {
-                    branch.next += 1;
-                    node = child.clone();
-                    break;
+
+                // Resume at the next sibling without observing it yet.
+                while let Some(branch) = branches.last_mut() {
+                    for ancestor in ancestors.drain(branch.depth..) {
+                        active.remove(&ancestor);
+                    }
+                    if let Some(child) = branch.children.get(branch.next) {
+                        branch.next += 1;
+                        pending = Some(child.clone());
+                        break;
+                    }
+                    branches.pop();
                 }
-                branches.pop();
+                if item.is_some() {
+                    return item;
+                }
             }
-        }
+            None
+        })
+        .fuse()
     }
 }
 

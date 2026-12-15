@@ -1,9 +1,11 @@
 use okinawa_dsl::{
+    Composable,
     Providers,
     SlotGroup,
     Slots,
     compose,
     context,
+    ctx_args,
 };
 use okinawa_lifecycle::LifecycleObserver;
 use okinawa_node_tls::ScopedNode;
@@ -70,7 +72,7 @@ fn inline_label(label: Label, value: &State, created: &Counter) -> (String, u32)
 fn inline_label_content(shown: &State, value: &State, created: &Counter) -> Option<(String, u32)> {
     compose! {
         if shown.get() != 0 {
-            Some(call inline_label(Label(String::from("label")), value, created))
+            Some(call(Composable) inline_label(Label(String::from("label")), value, created))
         } else {
             None
         }
@@ -134,7 +136,7 @@ fn branch(value: State, leaf_calls: Counter, calls: Counter) -> Node {
     compose! {
         node {
             calls.increment();
-            emit node_value { call leaf(value, leaf_calls) };
+            emit node_value { call(Composable) leaf(value, leaf_calls) };
         }
     }
 }
@@ -164,11 +166,11 @@ fn scope_owned_nodes_update_the_collector_without_reexecuting_ancestors() {
                 let providers = slots.remember(ProviderMap::new);
                 compose!(context { Providers: &providers, Slots: slots },
                     [value, leaf_calls, branch_calls, latest, collector_calls], {
-                    let node = call branch(value.clone(), leaf_calls.clone(), branch_calls.clone());
+                    let node = call(Composable) branch(value.clone(), leaf_calls.clone(), branch_calls.clone());
                     *output.borrow_mut() = Some(node.clone());
                     restartable {
                         collector_calls.increment();
-                        *latest.borrow_mut() = node.collect();
+                        *latest.borrow_mut() = node.iter().collect::<Vec<_>>();
                     }
                 });
             });
@@ -239,9 +241,9 @@ fn collector_tracks_optional_leaves_and_changes_to_intermediate_children() {
             root_slots.enter(|slots| {
                 compose!(context { Providers: &providers, Slots: slots },
                     [selection, value, root_calls, latest], {
-                    let root = call conditional_tree(selection.clone(), value.clone(), root_calls.clone());
+                    let root = call(Composable) conditional_tree(selection.clone(), value.clone(), root_calls.clone());
                     restartable {
-                        *latest.borrow_mut() = root.collect();
+                        *latest.borrow_mut() = root.iter().collect::<Vec<_>>();
                     }
                 });
             });
@@ -277,13 +279,13 @@ fn output_item(value: u32) -> Node {
 
 #[context(Providers + Slots)]
 fn output_item_with_next(value: u32) -> (Node, u32) {
-    compose! { (call output_item(value), value + 1) }
+    compose! { (call(Composable) output_item(value), value + 1) }
 }
 
 #[context(Providers + Slots)]
 fn map_output_item(value: u32, transform: impl FnOnce(u32) -> u32) -> Node {
     let value = transform(value);
-    compose! { call output_item(value) }
+    compose! { call(Composable) output_item(value) }
 }
 
 #[context(Providers + Slots)]
@@ -301,11 +303,11 @@ fn ordered_children(
             let _: Node = node_value { Some(99) };
             emit node_value { Some(10) };
             if show_toolbar.get() != 0 {
-                emit call output_item(20);
+                emit call(Composable) output_item(20);
             }
             match mode.get() {
-                0 => emit call output_item(30),
-                _ => emit call output_item(31),
+                0 => emit call(Composable) output_item(30),
+                _ => emit call(Composable) output_item(31),
             }
             for id in items.get() {
                 key(id) {
@@ -317,13 +319,13 @@ fn ordered_children(
             }
             emit node {
                 if show_footer.get() != 0 {
-                    emit call map_output_item(40) with |value| { value + 1 };
+                    emit call(Composable) map_output_item(40) with |value| { value + 1 };
                 }
             };
-            let label = emit call output_item_with_next(49);
-            let last = call output_item(label);
+            let label = emit call(Composable) output_item_with_next(49);
+            let last = call(Composable) output_item(label);
             let label = emit { (last, label + 1) };
-            emit restartable { call output_item(label) };
+            emit restartable { call(Composable) output_item(label) };
         }
     }
 }
@@ -361,11 +363,17 @@ fn node_collects_in_call_order_and_nested_nodes_recompose_independently() {
     };
 
     RcRecomposer::<Events>::start_with_observation(composition, |recomposer, root| {
-        assert_eq!(root.collect(), [10, 20, 30, 1, 2, 49, 50, 51]);
+        assert_eq!(
+            root.iter().collect::<Vec<_>>(),
+            [10, 20, 30, 1, 2, 49, 50, 51]
+        );
 
         show_footer.set(1);
         recomposer.recompose();
-        assert_eq!(root.collect(), [10, 20, 30, 1, 2, 41, 49, 50, 51]);
+        assert_eq!(
+            root.iter().collect::<Vec<_>>(),
+            [10, 20, 30, 1, 2, 41, 49, 50, 51]
+        );
         assert_eq!(parent_runs.get(), 1);
         assert_eq!(row_runs.get(), 2);
 
@@ -373,13 +381,16 @@ fn node_collects_in_call_order_and_nested_nodes_recompose_independently() {
         show_toolbar.set(0);
         items.set(vec![2, 1]);
         recomposer.recompose();
-        assert_eq!(root.collect(), [10, 31, 2, 1, 41, 49, 50, 51]);
+        assert_eq!(
+            root.iter().collect::<Vec<_>>(),
+            [10, 31, 2, 1, 41, 49, 50, 51]
+        );
         assert_eq!(parent_runs.get(), 2);
         assert_eq!(row_runs.get(), 2);
 
         show_footer.set(0);
         recomposer.recompose();
-        assert_eq!(root.collect(), [10, 31, 2, 1, 49, 50, 51]);
+        assert_eq!(root.iter().collect::<Vec<_>>(), [10, 31, 2, 1, 49, 50, 51]);
         assert_eq!(parent_runs.get(), 2);
     });
 }
@@ -445,7 +456,7 @@ fn automatic_and_explicit_inputs_use_current_values_and_preserve_callback_identi
                 let providers = slots.remember(ProviderMap::new);
                 latest.set(block_sum(input.get(), 2, calls.clone(), &providers, slots));
                 let text = compose!(context { Providers: &providers, Slots: slots }, {
-                    restartable (value = input.get()) { call explicit_scope(value) }
+                    restartable (value = input.get()) { call(Composable) explicit_scope(value) }
                 });
                 assert_eq!(text, input.get().to_string());
             });
@@ -546,9 +557,9 @@ fn configured_providers(
                 label
             },
         } {
-            call provider_snapshot()
+            call(Providers) provider_snapshot()
         };
-        (child, call provider_snapshot())
+        (child, call(Providers) provider_snapshot())
     }
 }
 
@@ -688,9 +699,8 @@ fn rust_calls_to_contextual_arguments_and_fields_reborrow_slots() {
     use okinawa_dsl::{
         SlotGroupSession,
         call,
-        context_args,
-        context_fields,
         ctx,
+        ctx_trait,
         val,
         with_context,
     };
@@ -698,23 +708,18 @@ fn rust_calls_to_contextual_arguments_and_fields_reborrow_slots() {
     otaru_context::context_set!(Full = Providers + Slots);
     otaru_context::context_set!(SlotOnly = ActiveSlots);
 
-    #[context_args]
     fn run(
         slots: &mut SlotGroupSession,
         providers: &ProviderMap,
-        #[context(Full + SlotOnly)] mut body: impl FnMut(u32) -> u32,
+        mut body: ctx_args!(Full + SlotOnly, impl FnMut(u32) -> u32),
     ) -> u32 {
         with_context! { new { Slots: slots, Providers: providers } {
-            call!(body(3))
+            call!(Full + SlotOnly, body(3))
         } }
     }
 
-    #[context_fields]
-    struct Job<F>
-    where
-        F: FnMut(u32) -> u32,
-    {
-        #[context(Full + SlotOnly)]
+    ctx_trait!(trait JobBody = Full + SlotOnly, FnMut(u32) -> u32);
+    struct Job<F: JobBody> {
         body: F,
     }
 
@@ -731,9 +736,9 @@ fn rust_calls_to_contextual_arguments_and_fields_reborrow_slots() {
     let results = |providers| {
         group.enter(|slots| {
             with_context! { new { Slots: slots, Providers: providers } {
-                let from_argument = call!(run(val!(Slots), providers, remember));
-                let from_field = call!((job.body)(4));
-                let second_field_call = call!((job.body)(5));
+                let from_argument = run(val!(Slots), providers, remember);
+                let from_field = call!(Full + SlotOnly, (job.body)(4));
+                let second_field_call = call!(Full + SlotOnly, (job.body)(5));
                 (from_argument, from_field, second_field_call)
             } }
         })
@@ -747,17 +752,17 @@ fn rust_calls_to_contextual_arguments_and_fields_reborrow_slots() {
 }
 
 #[context(Providers + Slots)]
-fn container<R>(number: u32, #[context(Providers + Slots)] body: impl FnOnce() -> R) -> R {
+fn container<R>(number: u32, body: ctx_args!(Composable, impl FnOnce() -> R)) -> R {
     compose! {
         let child = #Providers.with_binding::<Number>(number);
-        with_context { Providers: &child } { call body() }
+        with_context { Providers: &child } { call(Composable) body() }
     }
 }
 
 #[context(Providers + Slots)]
 fn patterns(input: Option<u32>) -> (u32, Rc<()>) {
     compose! {
-        let value = call container(11) with ctx(Providers + Slots) || {
+        let value = call(Composable) container(11) with ctx(Providers + Slots) || {
             if let Some(number) = input {
                 match number {
                     current if current > 2 => current + #Providers.binding::<Number>(),
@@ -796,9 +801,9 @@ fn described_branch(value: State, leaf_calls: Counter, calls: Counter) -> Node {
     compose! {
         node {
             calls.increment();
-            let metadata = emit node_value_with_result { call described_leaf(value, leaf_calls) };
+            let metadata = emit node_value_with_result { call(Composable) described_leaf(value, leaf_calls) };
             if metadata == 0 {
-                emit call output_item(0);
+                emit call(Composable) output_item(0);
             }
         }
     }
@@ -823,9 +828,9 @@ fn additional_node_results_invalidate_only_when_the_independent_result_changes()
                 compose!(context { Providers: &providers, Slots: slots },
                     [value, leaf_calls, branch_calls, latest], {
                     let node =
-                        call described_branch(value.clone(), leaf_calls.clone(), branch_calls.clone());
+                        call(Composable) described_branch(value.clone(), leaf_calls.clone(), branch_calls.clone());
                     restartable {
-                        *latest.borrow_mut() = node.collect();
+                        *latest.borrow_mut() = node.iter().collect::<Vec<_>>();
                     }
                 });
             });
@@ -1058,7 +1063,7 @@ fn lifecycle_key_policies_control_construction_and_retire_removed_observers() {
 
                 compose!(context { Providers: &providers, Slots: slots }, {
                     if shown {
-                        call keyed_observers(key, initial, events.clone(), constructors.clone());
+                        call(Composable) keyed_observers(key, initial, events.clone(), constructors.clone());
                     }
                 });
             });
@@ -1120,7 +1125,7 @@ fn lifetime_tree(visible: bool, key: u32, events: Lifetimes) {
     compose! {
         if visible {
             reset(key) {
-                restartable { call participant(key, events) };
+                restartable { call(Composable) participant(key, events) };
             }
         }
     }
@@ -1223,7 +1228,7 @@ fn call_arguments_run_once_in_order_and_provider_changes_are_owned_inputs() {
                         first = argument(&log, 1),
                         second = argument(&log, 2),
                         calls = calls.clone(),
-                    ) { call supplied_context(first, second, calls) }
+                    ) { call(Composable) supplied_context(first, second, calls) }
                 });
                 latest.set(value);
             });
@@ -1276,7 +1281,7 @@ fn remember_owns_the_provider_snapshot_and_keys_it_by_identity() {
 #[context(Providers + Slots)]
 fn scoped_container(value: u32) -> u32 {
     compose! {
-        restartable { call container(value) with ctx(Providers + Slots) || { #Providers.binding::<Number>() } }
+        restartable { call(Composable) container(value) with ctx(Providers + Slots) || { #Providers.binding::<Number>() } }
     }
 }
 

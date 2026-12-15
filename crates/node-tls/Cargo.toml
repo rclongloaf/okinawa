@@ -11,6 +11,7 @@ description = "Reactive node trees with typed observation channels"
 [dependencies]
 okinawa-node = { workspace = true }
 okinawa-rc-state-tls = { workspace = true }
+okinawa-tree = { workspace = true }
 
 [dev-dependencies]
 typed-tls = { workspace = true }

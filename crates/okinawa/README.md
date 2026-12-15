@@ -3,7 +3,7 @@
 Okinawa is a general-purpose declarative Rust library. Describe how to produce a value or perform work, then recompose the parts affected by state changes. Use it for interfaces, scene trees, asynchronous work, or data processing.
 
 ```sh
-cargo add okinawa
+cargo add okinawa --git https://github.com/rclongloaf/okinawa
 ```
 
 The prelude includes `Composable`, the standard context set with `Providers` and `Slots`.
@@ -32,6 +32,8 @@ ResultRecomposer::<DefaultChannel, _>::start_with_observation(
 ```
 
 The prelude brings in the composition macros, states and channels, recomposers, event relays, provider keys, node handles, slots, and lifecycle observers. Use an event relay to manage multiple recomposers with independent lifetimes. Enable the `profiling` feature for tracing spans around composition and scope execution.
+
+`ReactiveTreeNodeExt` in the prelude adds `map_leaves` and `compose_leaves` to `ScopedNode` and other `ReactiveTreeNode` implementations. Both use `Slots` to run a separate composition for each leaf. [Tree traversal example](https://github.com/rclongloaf/okinawa#mapping-and-composing-tree-leaves)
 
 Requires Rust 1.95 or newer.
 

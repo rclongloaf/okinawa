@@ -30,4 +30,9 @@ okinawa-rc-state-tls-relay = { workspace = true }
 okinawa-rc-state-tls-relay-slotmap = { workspace = true }
 okinawa-tracked-slots = { workspace = true }
 okinawa-tracked-slots-tls = { workspace = true }
+okinawa-tree = { workspace = true }
+okinawa-tree-compose = { workspace = true }
 typed-tls = { workspace = true }
+
+[dev-dependencies]
+okinawa-lifecycle-tls = { workspace = true }

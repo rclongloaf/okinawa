@@ -9,7 +9,7 @@
 
 Okinawa is a general-purpose library for declarative programming in Rust. You describe how to get the result you want, and Okinawa works out what to update when the data changes. Use it to build user interfaces, compose 3D scenes, manage async tasks, or put together data processing pipelines.
 
-Add the `okinawa` crate with `cargo add okinawa`. Its `okinawa::prelude` module brings the standard macros, state, slots, and recomposers into scope. Okinawa requires Rust 1.95 or newer.
+Add the `okinawa` crate with `cargo add okinawa --git https://github.com/rclongloaf/okinawa`. Its `okinawa::prelude` module brings the standard macros, state, slots, and recomposers into scope. Okinawa requires Rust 1.95 or newer.
 
 The prelude also includes `Composable`, the standard context set with `Providers` and `Slots`.
 
@@ -193,7 +193,7 @@ fn rows(items: &[Item]) -> Vec<Rc<String>> {
         let mut result = Vec::new();
         for item in items {
             key(item.id) {
-                result.push(call row_label(item.name.clone()));
+                result.push(call(Composable) row_label(item.name.clone()));
             }
         }
         result
@@ -235,8 +235,8 @@ A scope remembers its inputs and the result of its last run. If its inputs stay 
 #[context(Composable)]
 fn counter_pair() -> (Button, Button) {
     compose! {
-        let left = restartable { call counter_button() };
-        let right = restartable { call counter_button() };
+        let left = restartable { call(Composable) counter_button() };
+        let right = restartable { call(Composable) counter_button() };
         (left, right)
     }
 }
@@ -297,19 +297,19 @@ fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, Default
 
 `node_value` remembers a child scope in the current slots and keeps the node in that scope's slots. Each run stores the block's result in the same node. `Some(value)` supplies a value and `None` makes the node empty.
 
-`collect()` builds a list of non-empty values in the order the nodes were added by reading the state of each node it visits. A scope that calls `collect()` is scheduled for recomposition when any of those states changes.
+`iter()` reads the state of each visited node and yields leaf values in child order. Use `iter().collect::<Vec<_>>()` to gather those values. Changes to the states read during iteration schedule the observing scope for recomposition.
 
 ```rust
 #[context(Composable)]
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
-        let output = call doubled(count);
-        restartable { output.collect() }
+        let output = call(Composable) doubled(count);
+        restartable { output.iter().collect::<Vec<_>>() }
     }
 }
 ```
 
-Start `collect_doubled` as the root composition with `ResultRecomposer` and `count = 0`. Changing `count` updates the node and causes the scope with `collect()` to recompose.
+Start `collect_doubled` as the root composition with `ResultRecomposer` and `count = 0`. Changing `count` updates the node and causes the scope that reads it to recompose.
 
 ```rust
 assert_eq!(initial, [0]);
@@ -318,7 +318,7 @@ count.set(1);
 assert_eq!(recomposer.recompose(), [2]);
 ```
 
-Use `node` to group children and `emit` to add them. `collect()` follows the child links in the order they were added.
+Use `node` to group children and `emit` to add them. The iterator follows the child links in the order they were added.
 
 ```rust
 #[context(Composable)]
@@ -335,7 +335,7 @@ fn counter_list(
 }
 ```
 
-With counters at `1` and `10`, `collect()` gives `[1, 10]`. After recomposition with the second counter at `11`, it gives `[1, 11]`.
+With counters at `1` and `10`, the collected values are `[1, 10]`. After recomposition with the second counter at `11`, they are `[1, 11]`.
 
 Use `emit` when a separate function returns the child node. An `if` or `match` adds children from the branch that runs. A loop adds them in iteration order, and `key(id)` keeps each node associated with its item when the list is reordered.
 
@@ -353,7 +353,7 @@ fn item_nodes(
         node {
             for (id, label) in items.get() {
                 key(id) {
-                    emit call item_node(label);
+                    emit call(Composable) item_node(label);
                 }
             }
         }
@@ -361,13 +361,13 @@ fn item_nodes(
 }
 ```
 
-For `[(1, "Tea"), (2, "Coffee")]`, `collect()` gives `["Tea", "Coffee"]`. After recomposition with `[(2, "Coffee"), (1, "Tea"), (3, "Water")]`, it gives `["Coffee", "Tea", "Water"]`.
+For `[(1, "Tea"), (2, "Coffee")]`, the collected values are `["Tea", "Coffee"]`. After recomposition with `[(2, "Coffee"), (1, "Tea"), (3, "Water")]`, they are `["Coffee", "Tea", "Water"]`.
 
 Wrap an entire branch or loop in a nested `node` when its list of children should recompose independently.
 
 ### Returning a result alongside a node
 
-`node_with_result` groups children added through `emit` and returns the block's result alongside the group. The call `call number_pair(3, 7)` returns a node that collects to `[3, 7]` and the maximum `7`.
+`node_with_result` groups children added through `emit` and returns the block's result alongside the group. The call `call(Composable) number_pair(3, 7)` returns a node that collects to `[3, 7]` and the maximum `7`.
 
 ```rust
 #[context(Composable)]
@@ -400,6 +400,32 @@ fn number_or_zero(text: &'static str) -> ScopedNode<u32, DefaultChannel> {
     }
 }
 ```
+
+### Mapping and composing tree leaves
+
+Use `ReactiveTreeNodeExt` from the prelude to run a composition for each leaf of an existing tree. `map_leaves` publishes the mapped values in a new tree. `compose_leaves` runs a closure for each leaf and returns `()`.
+
+Call either method with `call(Slots)`. The method takes its slots from the surrounding composition. A closure declared with `ctx(Slots)` receives the leaf’s own slots, so a `remember` inside it belongs to that leaf.
+
+```rust
+use okinawa::prelude::*;
+type NumberNode = ScopedNode<u32, DefaultChannel>;
+
+#[context(Slots)]
+fn scaled_total(source: &NumberNode, factor: u32) -> u32 {
+    compose! {
+        let mapped: NumberNode = call(Slots) source.map_leaves(
+            factor,
+            ctx(Slots) |value, factor| { value * factor },
+        );
+        restartable { mapped.iter().sum::<u32>() }
+    }
+}
+```
+
+The separate `restartable` scope reads the output states as `sum()` consumes `iter()`. Each leaf value goes directly into the sum, and changes to those states schedule the scope to run again. With source values `[7, 7]` and a factor of `2`, the total is `28`. Changing the first leaf to `8` gives `30`. Emptying that leaf gives `14`. Pass changing values such as `factor` through `input`, since each call site keeps its first closure while the root key stays the same.
+
+In ordinary Rust, use `call!(Slots, source.map_leaves(...))` and `ctx!(Slots, …)`. To use another tree format, implement `ReactiveTreeNode` for its input handles and `ReactiveTreeOutput` for its output handles. [Recomposition example](crates/okinawa/tests/tree.rs) · [Custom backend example](crates/tree-compose/tests/backend.rs)
 
 ## Resource lifecycles with `lifecycle`
 
@@ -608,7 +634,7 @@ fn settings_toolbar(text_size: u32) -> (&'static str, u32) {
             ToolbarTitle: "Settings",
             TextSize: text_size,
         } {
-            call toolbar()
+            call(Composable) toolbar()
         }
     }
 }
@@ -647,7 +673,7 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
         let text_size = remember [] { ScopedRcState::<_, DefaultChannel>::new(16_u32) };
         let label = remember [] { ScopedNode::new_uninitialized() };
         provide { LiveTextSize: text_size.clone() } {
-            restartable { label.set_value(call text_size_label()) }
+            restartable { label.set_value(call(Composable) text_size_label()) }
         };
         let button = Button::new("A+".to_owned(), move || {
             text_size.set(text_size.get() + 1);
@@ -657,11 +683,11 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
 }
 ```
 
-`remember []` creates the state inside the toolbar. The `A+` button updates it, and `text_size_label` reads it through the provider inside the child scope. Only that scope recomposes on a click. It publishes the new string to the same node and returns `()`, so recomposition stops there. After the first click, `label.collect()` returns `["Text size: 17"]`.
+`remember []` creates the state inside the toolbar. The `A+` button updates it, and `text_size_label` reads it through the provider inside the child scope. Only that scope recomposes on a click. It publishes the new string to the same node and returns `()`, so recomposition stops there. After the first click, `label.iter().collect::<Vec<_>>()` gives `["Text size: 17"]`.
 
 ## Typed context for nested calls
 
-List the keys the function receives in `#[context]`. Use `Slots` for operations such as `restartable` and `remember`, and `Providers` for the provider map. Here `greeting` reads the locale through `#Providers`. The `Locale` key defines the Rust type of its value, and `call greeting()` forwards the caller's provider map.
+List the keys the function receives in `#[context]`. Use `Slots` for operations such as `restartable` and `remember`, and `Providers` for the provider map. Here `greeting` reads the locale through `#Providers`. The `Locale` key defines the Rust type of its value, and `call(Providers) greeting()` forwards the caller's provider map.
 
 ```rust
 use okinawa::Providers;
@@ -683,25 +709,25 @@ fn greeting() -> &'static str {
 }
 ```
 
-To use a different locale in one part of the program, derive a child map and apply it with `with_context`. The callback declares its own schema with `#[context(Providers)]` and receives the provider map active where it runs. The caller uses `ctx(Providers)` to give the closure the same schema.
+To use a different locale in one part of the program, derive a child map and apply it with `with_context`. `ctx_args!` adds `Providers` to the closure’s parameter type. The caller gives the closure the same schema with `ctx(Providers)`, and `call(Providers) body()` supplies the map active at that point.
 
 ```rust
 #[context(Providers)]
 fn with_locale(
     locale: &'static str,
-    #[context(Providers)] body: impl FnOnce() -> &'static str,
+    body: ctx_args!(Providers, impl FnOnce() -> &'static str),
 ) -> &'static str {
     compose! {
         let child = #Providers.with_binding::<Locale>(locale);
-        with_context { Providers: &child } { call body() }
+        with_context { Providers: &child } { call(Providers) body() }
     }
 }
 
 #[context(Providers)]
 fn greetings() -> (&'static str, &'static str) {
     compose! {
-        let inherited = call greeting();
-        let localized = call with_locale("ru") with ctx(Providers) || { call greeting() };
+        let inherited = call(Providers) greeting();
+        let localized = call(Providers) with_locale("ru") with ctx(Providers) || { call(Providers) greeting() };
         (inherited, localized)
     }
 }
@@ -754,6 +780,7 @@ With the ready-to-use recomposer, your application can process pending work afte
 | Providers | [provider](crates/provider/README.md), [rc-state-provider](crates/rc-state-provider/README.md), [arc-state-provider](crates/arc-state-provider/README.md) |
 | Slots and lifecycle | [slots](crates/slots/README.md), [lifecycle](crates/lifecycle/README.md), [lifecycle-tls](crates/lifecycle-tls/README.md), [tracked-slots](crates/tracked-slots/README.md), [tracked-slots-tls](crates/tracked-slots-tls/README.md) |
 | Output | [node](crates/node/README.md), [node-tls](crates/node-tls/README.md) |
+| Reactive tree traversal | [tree](crates/tree/src/lib.rs), [tree-compose](crates/tree-compose/src/lib.rs) |
 | Runnable programs | [examples](crates/examples/README.md) |
 
 </details>
@@ -765,7 +792,7 @@ With the ready-to-use recomposer, your application can process pending work afte
 
 Okinawa — универсальная библиотека для декларативного программирования на Rust. Вы описываете, как получить нужный результат, а Okinawa определяет, что обновить при изменении данных. С её помощью можно строить пользовательские интерфейсы и 3D-сцены, управлять асинхронными задачами и выстраивать цепочки обработки данных.
 
-Подключите крейт командой `cargo add okinawa`. В модуле `okinawa::prelude` собраны стандартные макросы, стейты, слоты и рекомпозеры. Okinawa требует Rust 1.95 или новее.
+Подключите крейт командой `cargo add okinawa --git https://github.com/rclongloaf/okinawa`. В модуле `okinawa::prelude` собраны стандартные макросы, стейты, слоты и рекомпозеры. Okinawa требует Rust 1.95 или новее.
 
 В прелюдию также входит `Composable`, стандартный набор контекста из ключей `Providers` и `Slots`.
 
@@ -949,7 +976,7 @@ fn rows(items: &[Item]) -> Vec<Rc<String>> {
         let mut result = Vec::new();
         for item in items {
             key(item.id) {
-                result.push(call row_label(item.name.clone()));
+                result.push(call(Composable) row_label(item.name.clone()));
             }
         }
         result
@@ -991,8 +1018,8 @@ fn document_editor(document_id: u32, text: String) -> Editor {
 #[context(Composable)]
 fn counter_pair() -> (Button, Button) {
     compose! {
-        let left = restartable { call counter_button() };
-        let right = restartable { call counter_button() };
+        let left = restartable { call(Composable) counter_button() };
+        let right = restartable { call(Composable) counter_button() };
         (left, right)
     }
 }
@@ -1053,19 +1080,19 @@ fn doubled(count: ScopedRcState<u32, DefaultChannel>) -> ScopedNode<u32, Default
 
 `node_value` запоминает дочерний скоуп в текущих слотах, а нода хранится в слотах дочернего скоупа. При каждом выполнении блок обновляет ту же ноду. `Some(value)` задаёт её значение, а `None` делает ноду пустой.
 
-`collect()` читает стейт каждой ноды и собирает непустые значения в список в порядке добавления нод. Изменение любого из прочитанных стейтов ставит скоуп, вызвавший `collect()`, в очередь на рекомпозицию.
+`iter()` читает стейт каждой посещённой ноды и выдаёт значения листьев в порядке добавления детей. Чтобы собрать их в список, используйте `iter().collect::<Vec<_>>()`. Изменение прочитанного стейта ставит скоуп, выполнивший обход, в очередь на рекомпозицию.
 
 ```rust
 #[context(Composable)]
 fn collect_doubled(count: ScopedRcState<u32, DefaultChannel>) -> Vec<u32> {
     compose! {
-        let output = call doubled(count);
-        restartable { output.collect() }
+        let output = call(Composable) doubled(count);
+        restartable { output.iter().collect::<Vec<_>>() }
     }
 }
 ```
 
-Запустим `collect_doubled` как корневую композицию через `ResultRecomposer` при `count = 0`. Изменение `count` обновит значение ноды и вызовет рекомпозицию скоупа с `collect()`.
+Запустим `collect_doubled` как корневую композицию через `ResultRecomposer` при `count = 0`. Изменение `count` обновит значение ноды и вызовет рекомпозицию скоупа, который её читает.
 
 ```rust
 assert_eq!(initial, [0]);
@@ -1074,7 +1101,7 @@ count.set(1);
 assert_eq!(recomposer.recompose(), [2]);
 ```
 
-`node` объединяет дочерние ноды, а `emit` добавляет их в список. `collect()` обходит дочерние ноды в порядке добавления.
+`node` объединяет дочерние ноды, а `emit` добавляет их в список. Итератор обходит дочерние ноды в порядке добавления.
 
 ```rust
 #[context(Composable)]
@@ -1091,7 +1118,7 @@ fn counter_list(
 }
 ```
 
-При значениях счётчиков `1` и `10` вызов `collect()` даёт `[1, 10]`. После пересчёта со вторым счётчиком на `11` он даёт `[1, 11]`.
+При значениях счётчиков `1` и `10` получится список `[1, 10]`. После пересчёта со вторым счётчиком на `11` получится `[1, 11]`.
 
 Если дочернюю ноду возвращает отдельная функция, добавьте её через `emit`. В `if` и `match` ноды добавляются из выбранной ветки. Цикл добавляет ноды в порядке обхода, а `key(id)` сохраняет связь ноды с элементом при перестановке.
 
@@ -1109,7 +1136,7 @@ fn item_nodes(
         node {
             for (id, label) in items.get() {
                 key(id) {
-                    emit call item_node(label);
+                    emit call(Composable) item_node(label);
                 }
             }
         }
@@ -1117,13 +1144,13 @@ fn item_nodes(
 }
 ```
 
-Для `[(1, "Tea"), (2, "Coffee")]` вызов `collect()` даёт `["Tea", "Coffee"]`. После пересчёта со списком `[(2, "Coffee"), (1, "Tea"), (3, "Water")]` он даёт `["Coffee", "Tea", "Water"]`.
+Для `[(1, "Tea"), (2, "Coffee")]` получится список `["Tea", "Coffee"]`. После пересчёта со списком `[(2, "Coffee"), (1, "Tea"), (3, "Water")]` получится `["Coffee", "Tea", "Water"]`.
 
 Оберните ветку или цикл во вложенный `node`, если список его дочерних нод должен рекомпозироваться отдельно.
 
 ### Дополнительный результат ноды
 
-`node_with_result` собирает детей через `emit` и возвращает результат блока вместе с нодой. Вызов `call number_pair(3, 7)` возвращает ноду, из которой `collect()` соберёт `[3, 7]`, и максимальное число `7`.
+`node_with_result` собирает детей через `emit` и возвращает результат блока вместе с нодой. Вызов `call(Composable) number_pair(3, 7)` возвращает ноду с листьями `[3, 7]` и максимальное число `7`.
 
 ```rust
 #[context(Composable)]
@@ -1138,7 +1165,7 @@ fn number_pair(left: u32, right: u32) -> (ScopedNode<u32, DefaultChannel>, u32) 
 }
 ```
 
-Блок `node_value_with_result` возвращает пару `(Option<T>, R)`. Здесь `emit` добавляет лист и возвращает, удалось ли прочитать число. Для `"42"` вызов `collect()` даёт `[42]`, а для `"abc"` — `[0]`.
+Блок `node_value_with_result` возвращает пару `(Option<T>, R)`. Здесь `emit` добавляет лист и возвращает, удалось ли прочитать число. Собранные значения листьев дают `[42]` для `"42"` и `[0]` для `"abc"`.
 
 ```rust
 #[context(Composable)]
@@ -1156,6 +1183,32 @@ fn number_or_zero(text: &'static str) -> ScopedNode<u32, DefaultChannel> {
     }
 }
 ```
+
+### Преобразование и композиция листьев дерева
+
+Трейт `ReactiveTreeNodeExt` из прелюдии позволяет запускать композицию для каждого листа существующего дерева. `map_leaves` публикует преобразованные значения в новом дереве. `compose_leaves` запускает лямбду для каждого листа и возвращает `()`.
+
+Оба метода вызываются через `call(Slots)` и получают слоты окружающей композиции. Лямбда, объявленная через `ctx(Slots)`, получает слоты своего листа, поэтому `remember` внутри неё относится к этому листу.
+
+```rust
+use okinawa::prelude::*;
+type NumberNode = ScopedNode<u32, DefaultChannel>;
+
+#[context(Slots)]
+fn scaled_total(source: &NumberNode, factor: u32) -> u32 {
+    compose! {
+        let mapped: NumberNode = call(Slots) source.map_leaves(
+            factor,
+            ctx(Slots) |value, factor| { value * factor },
+        );
+        restartable { mapped.iter().sum::<u32>() }
+    }
+}
+```
+
+Отдельный скоуп `restartable` читает стейты выходных нод, пока `sum()` обходит их через `iter()`. Значения листьев сразу поступают в сумму, а изменения прочитанных стейтов запускают пересчёт скоупа. Со значениями `[7, 7]` и множителем `2` сумма равна `28`. Если первый лист изменится на `8`, получится `30`. Если первый лист станет пустым, сумма уменьшится до `14`. Изменяемые данные, как `factor`, передавайте через `input`. Позиция вызова сохраняет первую лямбду, пока ключ корня остаётся прежним.
+
+В обычном Rust используйте `call!(Slots, source.map_leaves(...))` и `ctx!(Slots, …)`. Для своего формата дерева реализуйте `ReactiveTreeNode` для входных нод и `ReactiveTreeOutput` для выходных. [Пример рекомпозиции](crates/okinawa/tests/tree.rs) · [Пример своего дерева](crates/tree-compose/tests/backend.rs)
 
 ## Жизненный цикл ресурсов с `lifecycle`
 
@@ -1364,7 +1417,7 @@ fn settings_toolbar(text_size: u32) -> (&'static str, u32) {
             ToolbarTitle: "Settings",
             TextSize: text_size,
         } {
-            call toolbar()
+            call(Composable) toolbar()
         }
     }
 }
@@ -1403,7 +1456,7 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
         let text_size = remember [] { ScopedRcState::<_, DefaultChannel>::new(16_u32) };
         let label = remember [] { ScopedNode::new_uninitialized() };
         provide { LiveTextSize: text_size.clone() } {
-            restartable { label.set_value(call text_size_label()) }
+            restartable { label.set_value(call(Composable) text_size_label()) }
         };
         let button = Button::new("A+".to_owned(), move || {
             text_size.set(text_size.get() + 1);
@@ -1413,11 +1466,11 @@ fn live_settings_toolbar() -> (ScopedNode<String, DefaultChannel>, Button) {
 }
 ```
 
-`remember []` создаёт стейт внутри панели. Кнопка `A+` обновляет его, а `text_size_label` читает его через провайдер внутри дочернего скоупа. По клику рекомпозируется только этот скоуп. Он записывает новую строку в тот же узел и возвращает `()`, поэтому пересчёт заканчивается на нём. После первого клика `label.collect()` возвращает `["Text size: 17"]`.
+`remember []` создаёт стейт внутри панели. Кнопка `A+` обновляет его, а `text_size_label` читает его через провайдер внутри дочернего скоупа. По клику рекомпозируется только этот скоуп. Он записывает новую строку в тот же узел и возвращает `()`, поэтому пересчёт заканчивается на нём. После первого клика `label.iter().collect::<Vec<_>>()` даёт `["Text size: 17"]`.
 
 ## Типизированный контекст для вложенных вызовов
 
-Перечислите в `#[context]` ключи, которые получает функция. Для операций `restartable` и `remember` нужны `Slots`, а для карты провайдеров — `Providers`. Здесь `greeting` читает локаль через `#Providers`. Ключ `Locale` задаёт Rust-тип значения. При вызове `call greeting()` функция получает провайдеры из вызывающей композиции.
+Перечислите в `#[context]` ключи, которые получает функция. Для операций `restartable` и `remember` нужны `Slots`, а для карты провайдеров — `Providers`. Здесь `greeting` читает локаль через `#Providers`. Ключ `Locale` задаёт Rust-тип значения. При вызове `call(Providers) greeting()` функция получает провайдеры из вызывающей композиции.
 
 ```rust
 use okinawa::Providers;
@@ -1439,25 +1492,25 @@ fn greeting() -> &'static str {
 }
 ```
 
-Для локальной смены языка можно переопределить провайдеры внутри блока через `with_context`. Атрибут `#[context(Providers)]` задаёт отдельную схему замыкания. Оно получает карту провайдеров, которая действует в точке его вызова. Схема `ctx(Providers)` объявляет, какой контекст получает лямбда.
+Для локальной смены языка можно переопределить провайдеры внутри блока через `with_context`. Макрос `ctx_args!` добавляет `Providers` к типу параметра-лямбды. Вызывающий код задаёт лямбде ту же схему через `ctx(Providers)`, а `call(Providers) body()` передаёт карту, которая действует в точке вызова.
 
 ```rust
 #[context(Providers)]
 fn with_locale(
     locale: &'static str,
-    #[context(Providers)] body: impl FnOnce() -> &'static str,
+    body: ctx_args!(Providers, impl FnOnce() -> &'static str),
 ) -> &'static str {
     compose! {
         let child = #Providers.with_binding::<Locale>(locale);
-        with_context { Providers: &child } { call body() }
+        with_context { Providers: &child } { call(Providers) body() }
     }
 }
 
 #[context(Providers)]
 fn greetings() -> (&'static str, &'static str) {
     compose! {
-        let inherited = call greeting();
-        let localized = call with_locale("ru") with ctx(Providers) || { call greeting() };
+        let inherited = call(Providers) greeting();
+        let localized = call(Providers) with_locale("ru") with ctx(Providers) || { call(Providers) greeting() };
         (inherited, localized)
     }
 }
@@ -1510,6 +1563,7 @@ fn next(value: u32) -> u32 {
 | Провайдеры | [provider](crates/provider/README.md), [rc-state-provider](crates/rc-state-provider/README.md), [arc-state-provider](crates/arc-state-provider/README.md) |
 | Слоты и жизненный цикл | [slots](crates/slots/README.md), [lifecycle](crates/lifecycle/README.md), [lifecycle-tls](crates/lifecycle-tls/README.md), [tracked-slots](crates/tracked-slots/README.md), [tracked-slots-tls](crates/tracked-slots-tls/README.md) |
 | Результаты | [node](crates/node/README.md), [node-tls](crates/node-tls/README.md) |
+| Обход реактивных деревьев | [tree](crates/tree/src/lib.rs), [tree-compose](crates/tree-compose/src/lib.rs) |
 | Запускаемые программы | [examples](crates/examples/README.md) |
 
 </details>

@@ -26,76 +26,20 @@ use quote::quote;
 otaru_context::declare_context_key!(Providers);
 otaru_context::declare_context_key!(Slots);
 
-/// Declare the context of a function and optionally its callback parameters.
+/// Declare the context of a function or method.
 #[proc_macro_attribute]
 pub fn context(args: TokenStream, item: TokenStream) -> TokenStream {
-    finish(
-        facades_for_caller()
-            .map(|(facade, _)| forward_context(facade, syn::parse_quote!(context), args, item)),
-    )
-    .into()
-}
-
-/// Declare context schemas for callback parameters without opening a context.
-#[proc_macro_attribute]
-pub fn context_args(args: TokenStream, item: TokenStream) -> TokenStream {
-    finish(
-        facades_for_caller().map(|(facade, _)| {
-            forward_context(facade, syn::parse_quote!(context_args), args, item)
-        }),
-    )
-    .into()
-}
-
-/// Enable contextual calls to annotated callback fields.
-#[proc_macro_attribute]
-pub fn context_fields(args: TokenStream, item: TokenStream) -> TokenStream {
-    finish(
-        facades_for_caller().map(|(facade, _)| {
-            forward_context(facade, syn::parse_quote!(context_fields), args, item)
-        }),
-    )
-    .into()
+    finish(facades_for_caller().map(|(facade, _)| forward_context(facade, args, item))).into()
 }
 
 #[doc(hidden)]
 #[proc_macro_attribute]
 pub fn __library_context(args: TokenStream, item: TokenStream) -> TokenStream {
-    finish(
-        facades_for_library_caller()
-            .map(|(facade, _)| forward_context(facade, syn::parse_quote!(context), args, item)),
-    )
-    .into()
+    finish(facades_for_library_caller().map(|(facade, _)| forward_context(facade, args, item)))
+        .into()
 }
 
-#[doc(hidden)]
-#[proc_macro_attribute]
-pub fn __library_context_args(args: TokenStream, item: TokenStream) -> TokenStream {
-    finish(
-        facades_for_library_caller().map(|(facade, _)| {
-            forward_context(facade, syn::parse_quote!(context_args), args, item)
-        }),
-    )
-    .into()
-}
-
-#[doc(hidden)]
-#[proc_macro_attribute]
-pub fn __library_context_fields(args: TokenStream, item: TokenStream) -> TokenStream {
-    finish(
-        facades_for_library_caller().map(|(facade, _)| {
-            forward_context(facade, syn::parse_quote!(context_fields), args, item)
-        }),
-    )
-    .into()
-}
-
-fn forward_context(
-    facade: syn::Path,
-    attr: syn::Ident,
-    args: TokenStream,
-    item: TokenStream,
-) -> Tokens {
+fn forward_context(facade: syn::Path, args: TokenStream, item: TokenStream) -> Tokens {
     let mut leading = args.clone().into_iter();
     let has_option = matches!(leading.next(), Some(TokenTree::Ident(_)))
         && matches!(leading.next(), Some(TokenTree::Punct(token)) if token.as_char() == '=');
@@ -103,12 +47,11 @@ fn forward_context(
     let args = if has_option {
         args
     } else {
-        let host = (attr != "context_fields").then(|| quote!(, facade = #facade));
         let comma = (!args.is_empty()).then(|| quote!(,));
-        quote!(support = #facade::__context_support #host #comma #args)
+        quote!(support = #facade::__context_support, facade = #facade #comma #args)
     };
     let item: Tokens = item.into();
-    quote!(#[#facade::__context_support::#attr(#args)] #item)
+    quote!(#[#facade::__context_support::context(#args)] #item)
 }
 
 fn dialect(factory: fn() -> syn::Result<Engine>) -> syn::Result<Engine> {

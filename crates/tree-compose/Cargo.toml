@@ -1,0 +1,28 @@
+[package]
+name = "okinawa-tree-compose"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Incremental mapping and composition of reactive trees"
+
+[dependencies]
+okinawa-dsl-keys = { workspace = true }
+okinawa-dsl-macros = { workspace = true }
+okinawa-lifecycle = { workspace = true }
+okinawa-lifecycle-tls = { workspace = true }
+okinawa-scope = { workspace = true }
+okinawa-scope-slots-tls = { workspace = true }
+okinawa-scope-tls = { workspace = true }
+okinawa-slots = { workspace = true }
+okinawa-tree = { workspace = true }
+otaru-context = { workspace = true, features = ["support"] }
+
+[dev-dependencies]
+okinawa-rc-recomposer = { workspace = true }
+okinawa-rc-state-tls = { workspace = true }
+okinawa-rc-state-tls-default = { workspace = true }
+okinawa-tracked-slots = { workspace = true }
+okinawa-tracked-slots-tls = { workspace = true }

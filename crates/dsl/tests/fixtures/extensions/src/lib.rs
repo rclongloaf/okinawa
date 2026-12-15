@@ -42,9 +42,9 @@ macro_rules! __fixture_split_context {
 pub fn app(offset: u32) -> u32 {
     custom_dsl! {
         restartable {
-            call show(ctx(Locale + Slots) |index| {
+            call(Slots) show(ctx(Locale + Slots) |index| {
                 restartable {
-                    plus_one { call caption(index + offset) }
+                    plus_one { call(Locale) caption(index + offset) }
                 }
             })
         }
@@ -199,12 +199,12 @@ fn traced_branches(traced: bool, events: &mut Vec<u8>) -> u32 {
     custom_dsl! {
         let mut sum = 0;
         for _ in [(), ()] {
-            sum += call extra_row();
+            sum += call(ExtraSlots) extra_row();
         }
         sum + if traced {
-            call row()
+            call(Slots) row()
         } else {
-            call caption(1)
+            call(Locale) caption(1)
         }
     }
 }

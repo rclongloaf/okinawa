@@ -14,7 +14,7 @@ pub fn nested(value: u32) -> u32 {
         let callback = remember all { std::rc::Rc::new(value) };
 
         restartable {
-            cached (input = *callback) { call crate::identity::<u32>(input) }
+            cached (input = *callback) { call(Composable) crate::identity::<u32>(input) }
         }
     }
 }

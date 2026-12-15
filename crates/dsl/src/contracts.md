@@ -142,7 +142,7 @@ fn leaf<K: RcStateChannel>() -> ScopedNode<u32, K> {
 #[context(Composable)]
 fn discarded<K: RcStateChannel>() {
     compose! {
-        call leaf::<K>();
+        call(Composable) leaf::<K>();
     }
 }
 ```
@@ -164,7 +164,7 @@ fn item() {
 fn missing_loop_key() {
     compose! {
         for _ in [()] {
-            call item();
+            call(Slots) item();
         }
     }
 }

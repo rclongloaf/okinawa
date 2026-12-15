@@ -7,8 +7,6 @@ pub use okinawa_dsl_macros::__library_context_host as __otaru_context_host;
 pub use okinawa_dsl_macros::{
     __library_compose as compose,
     __library_context as context,
-    __library_context_args as context_args,
-    __library_context_fields as context_fields,
 };
 pub use prelude::*;
 
@@ -18,9 +16,9 @@ pub mod prelude {
         call,
         compose,
         context,
-        context_args,
-        context_fields,
         ctx,
+        ctx_args,
+        ctx_trait,
         val,
     };
     pub use okinawa_arc_state::{
@@ -81,6 +79,12 @@ pub mod prelude {
     pub use okinawa_rc_state_tls_relay_slotmap::RcStateEventRelay;
     pub use okinawa_tracked_slots::TrackedSlotGroup;
     pub use okinawa_tracked_slots_tls::TrackedSlotGroupExt;
+    pub use okinawa_tree::{
+        NodeContent,
+        ReactiveTreeNode,
+        ReactiveTreeOutput,
+    };
+    pub use okinawa_tree_compose::ReactiveTreeNodeExt;
     pub use typed_tls::{
         TlsKey,
         typed_tls,
