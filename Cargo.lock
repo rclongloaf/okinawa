@@ -63,6 +63,7 @@ dependencies = [
  "okinawa-tracked-slots-tls",
  "okinawa-tree",
  "okinawa-tree-compose",
+ "otaru",
  "typed-tls",
 ]
 
@@ -107,6 +108,7 @@ dependencies = [
  "okinawa-slots-dsl",
  "okinawa-tracked-slots",
  "okinawa-tracked-slots-tls",
+ "otaru",
  "otaru-context",
  "otaru-context-dsl",
  "otaru-protocol",
@@ -132,8 +134,6 @@ dependencies = [
  "otaru-context",
  "otaru-context-dsl",
  "otaru-engine",
- "proc-macro2",
- "quote",
  "syn",
 ]
 
@@ -167,6 +167,7 @@ dependencies = [
  "okinawa-rc-state-tls-relay-slotmap",
  "okinawa-tracked-slots",
  "okinawa-tracked-slots-tls",
+ "otaru",
  "slotmap",
  "tokio",
 ]
@@ -447,11 +448,12 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "otaru"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "847b64352ef9f2fc3ced918bc22a9f71bf0e73f80057472fc1cf784b71ec2d68"
+checksum = "292acc70880ddc12eeec863073445e9cd28b13b5e72a31cf31951934e948d12a"
 dependencies = [
  "otaru-closure",
+ "otaru-context",
  "otaru-context-dsl",
  "otaru-engine",
  "otaru-protocol",
@@ -459,9 +461,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-closure"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "706668a61d31554e56b3c78bc09882bab9d7ff204f4025fefd381e2860c7dacb"
+checksum = "5485184468ee06caf7cb6e6da1346f27b332dab452860366a7a6b1d5b218faa7"
 dependencies = [
  "otaru-engine",
  "syn",
@@ -469,9 +471,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-context"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac7e47067efa0c6564de613f83db8b7c02adb2c19a69fbf879ea748c9b73d2ef"
+checksum = "0cae7ae55c930680295705f69f1e826529ac6d34556f5b421de50327b60faf2b"
 dependencies = [
  "otaru-context-macros",
  "otaru-protocol",
@@ -482,9 +484,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-context-dsl"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6a7439cd9bb925b1694bc65d01243af5f0e127acf68249d874b71bacf4e9967"
+checksum = "5a0debfc5464c760c60a98e54102c599f37080fffc28c82d474e8b9bb25dd271"
 dependencies = [
  "otaru-context",
  "otaru-engine",
@@ -496,9 +498,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-context-macros"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12da638665afc4f6492b9ceee99b6c46ee3fa0cd9f79138af791c2f13f30bfbf"
+checksum = "ac86779d99011127c7fbb39faed0024624ae3efa315bf8b4e8fbbb432e337f31"
 dependencies = [
  "otaru-engine",
  "proc-macro2",
@@ -508,9 +510,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-engine"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4f210070e3c6cef028d897cb59b1691d0b4cc685a4bd163db8935f3f1e92432"
+checksum = "4d1349340926ddb097edbfdd688d0c616948509a21b6dc71e1f37ae24f440f45"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -519,9 +521,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-protocol"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fc6fff4d849db9380cb3e8aabe0d78d750936c9d91550d0766c9b311eb3e23d"
+checksum = "797ed91d8264371a5e25c7322cc0be0fc201ab18d514d4ebdae9545e837fa5f8"
 
 [[package]]
 name = "pin-project-lite"

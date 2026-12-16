@@ -8,3 +8,4 @@ publish = false
 
 [dependencies]
 renamed = { package = "okinawa-dsl", path = "../../.." }
+otaru = { version = "0.6.0", default-features = false, features = ["support"] }

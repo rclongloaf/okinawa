@@ -20,5 +20,6 @@ okinawa-rc-state-tls-relay-slotmap = { workspace = true }
 okinawa-rc-state-tls = { workspace = true }
 okinawa-tracked-slots = { workspace = true }
 okinawa-tracked-slots-tls = { workspace = true }
+otaru = { workspace = true, features = ["support"] }
 slotmap = { workspace = true }
 tokio = { version = "1", features = ["rt"] }

@@ -7,6 +7,7 @@ use otaru_context_dsl::compiler::{
     ContextFragmentExt,
     ContextKeyRef,
     capture_plan,
+    local_capture_plan,
 };
 use otaru_engine::{
     CompileContext,
@@ -154,26 +155,26 @@ fn lower_cached(
     lifecycle: bool,
 ) -> Result<Expr> {
     let CachedBody { keys, body } = operation;
-    let all = matches!(keys, RememberKeys::All);
-    let keys = match keys {
+    let key_spec = match keys {
         RememberKeys::All => {
-            let analysis = cx.captures(&body).require_complete()?;
-            if let Some((name, _)) = analysis.writes.first() {
-                return Err(Error::new(
-                    name.span(),
-                    "cannot mutate an outer binding from a memoized constructor",
-                ));
+            let locals = local_capture_plan(
+                cx,
+                &body,
+                "cannot mutate an outer binding from a memoized constructor",
+            )?;
+            let contexts = capture_plan(cx, &body, &[slots.id()]);
+            quote!(all #locals contexts #contexts)
+        }
+        RememberKeys::Explicit(keys) => {
+            let mut seen = HashSet::new();
+            for key in &keys {
+                if !seen.insert(binding_name(key)) {
+                    return Err(Error::new(key.span(), "duplicate remember key"));
+                }
             }
-            analysis.bindings
+            quote!(explicit [#(#keys),*])
         }
-        RememberKeys::Explicit(keys) => keys,
     };
-    let mut seen = HashSet::new();
-    for key in &keys {
-        if !seen.insert(binding_name(key)) {
-            return Err(Error::new(key.span(), "duplicate remember key"));
-        }
-    }
 
     cx.check_boundary(&body)?;
     let expression: Expr = parse_quote!(#body);
@@ -185,11 +186,6 @@ fn lower_cached(
     if uses_slots.known_value() == Some(true) {
         return Err(invalid);
     }
-    let captures = if all {
-        capture_plan(cx, &body, &[slots.id()])
-    } else {
-        TokenStream::new()
-    };
     let body = if lifecycle {
         parse_quote!({ #runtime::__LifecycleObserverHolder::new(#body) })
     } else {
@@ -198,15 +194,12 @@ fn lower_cached(
     let body = cx.without_local_bindings(|cx| cx.block_plan(body))?;
     let diagnostic = invalid.into_compile_error();
     let predicate = uses_slots.prepare(cx);
-    let payload = if all {
-        quote!(all [#(#keys),*] contexts #captures body #body)
-    } else {
-        quote!(explicit [#(#keys),*] body #body)
-    };
     let lookup = slots.lookup();
     let remembered = cx.emit(
         &parse_quote!(#runtime::__okinawa_remember_plugin),
-        quote!(check #predicate error {#diagnostic} constructor { slots [#lookup] #payload }),
+        quote!(check #predicate error {#diagnostic} constructor {
+            slots [#lookup] #key_spec body #body
+        }),
     )?;
     if lifecycle {
         let name = generated("observer");

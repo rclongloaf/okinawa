@@ -4,8 +4,6 @@ use okinawa_dsl::{
     SlotGroup,
     Slots,
     compose,
-    context,
-    ctx_args,
 };
 use okinawa_lifecycle::LifecycleObserver;
 use okinawa_node_tls::ScopedNode;
@@ -21,6 +19,10 @@ use okinawa_rc_state_tls::{
 };
 use okinawa_tracked_slots::TrackedSlotGroup;
 use okinawa_tracked_slots_tls::TrackedSlotGroupExt;
+use otaru::prelude::context::{
+    context,
+    ctx_args,
+};
 use std::{
     cell::{
         Cell,
@@ -591,13 +593,13 @@ fn provide_caches_multiple_bindings_against_the_current_parent() {
 
 macro_rules! active_provider {
     () => {
-        okinawa_dsl::val!(okinawa_dsl::Providers).binding::<Number>()
+        otaru::prelude::context::val!(okinawa_dsl::Providers).binding::<Number>()
     };
 }
 
 macro_rules! remember_in_active_slots {
     ($value:expr) => {
-        okinawa_dsl::val!(okinawa_dsl::Slots).remember(|| Rc::new($value))
+        otaru::prelude::context::val!(okinawa_dsl::Slots).remember(|| Rc::new($value))
     };
 }
 
@@ -696,17 +698,18 @@ fn updating_a_provided_state_preserves_cached_sibling_scopes() {
 #[test]
 fn rust_calls_to_contextual_arguments_and_fields_reborrow_slots() {
     use Slots as ActiveSlots;
-    use okinawa_dsl::{
-        SlotGroupSession,
+    use okinawa_dsl::SlotGroupSession;
+    use otaru::prelude::context::{
         call,
+        context_set,
         ctx,
         ctx_trait,
         val,
         with_context,
     };
 
-    otaru_context::context_set!(Full = Providers + Slots);
-    otaru_context::context_set!(SlotOnly = ActiveSlots);
+    context_set!(Full = Providers + Slots);
+    context_set!(SlotOnly = ActiveSlots);
 
     fn run(
         slots: &mut SlotGroupSession,
@@ -896,6 +899,49 @@ fn callback_identity_changes_only_when_its_captures_change() {
     assert!(first == same);
     assert!(first != changed);
     assert_eq!((first.call(10), changed.call(10)), (11, 12));
+}
+
+#[test]
+fn automatic_inputs_reuse_results_when_a_rust_local_is_unchanged() {
+    #[context(Slots)]
+    fn render(raw: u32) -> [Rc<u32>; 3] {
+        let value = raw / 2;
+        compose! {
+            [
+                remember all { Rc::new(value) },
+                restartable { Rc::new(value) },
+                cached { Rc::new(value) },
+            ]
+        }
+    }
+
+    let input = State::new(2);
+    let latest = Rc::new(RefCell::new(None));
+    let composition = {
+        let input = input.clone();
+        let latest = latest.clone();
+        let slots = TrackedSlotGroup::new();
+        move || {
+            let raw = input.get();
+            *latest.borrow_mut() = Some(slots.enter(|slots| render(raw, slots)));
+        }
+    };
+
+    RcRecomposer::<Events>::start_with_observation(composition, |recomposer, ()| {
+        let first = latest.borrow_mut().take().unwrap();
+        assert_eq!(first.each_ref().map(|value| **value), [1; 3]);
+
+        input.set(3);
+        recomposer.recompose();
+        let same = latest.borrow_mut().take().unwrap();
+        assert!(first.iter().zip(&same).all(|(a, b)| Rc::ptr_eq(a, b)));
+
+        input.set(4);
+        recomposer.recompose();
+        let changed = latest.borrow_mut().take().unwrap();
+        assert_eq!(changed.each_ref().map(|value| **value), [2; 3]);
+        assert!(first.iter().zip(&changed).all(|(a, b)| !Rc::ptr_eq(a, b)));
+    });
 }
 
 #[derive(Clone)]

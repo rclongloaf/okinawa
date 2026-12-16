@@ -8,12 +8,12 @@ pub use extension_macros::{
     Locale,
 };
 pub use framework::Slots;
-use framework::{
+use otaru::prelude::context::{
     context,
     ctx_args,
 };
 
-#[context(support = ::framework::__context_support, Locale)]
+#[context(Locale)]
 pub fn caption(mut value: u32) -> u32 {
     custom_dsl! {
         value += #Locale.len() as u32;
@@ -21,25 +21,25 @@ pub fn caption(mut value: u32) -> u32 {
     value
 }
 
-#[context(support = ::framework::__context_support, Slots)]
+#[context(Slots)]
 pub fn panel(body: ctx_args!(Locale + Slots, impl FnOnce(u32) -> u32)) -> u32 {
     custom_dsl! {
         with_context { Locale: "fr" } { call(Locale + Slots) body(3) }
     }
 }
 
-#[context(support = ::framework::__context_support, ExtraSlots)]
+#[context(ExtraSlots)]
 pub fn extra_row() -> u32 {
     custom_dsl! { #ExtraSlots.remember(|| 4) }
 }
 
-#[context(support = ::framework::__context_support, Slots)]
+#[context(Slots)]
 pub fn ordinary_row() -> u32 {
     custom_dsl! { remember [] { 20 } }
 }
 
 #[doc(hidden)]
-pub use framework::__protocol;
+pub use otaru::prelude::protocol as __protocol;
 
 #[doc(hidden)]
 #[macro_export]

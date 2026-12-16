@@ -16,9 +16,7 @@ use otaru::prelude::{
     PrefixPlugin,
     TransformContext,
     context_dsl as context,
-    finish,
 };
-use proc_macro::TokenStream;
 use quote::quote;
 
 otaru_context::declare_context_key!(ExtraSlots);
@@ -144,16 +142,6 @@ fn engine() -> Result<Engine> {
 }
 
 context::declare_context_block_macro!(engine, custom_dsl);
-
-#[doc(hidden)]
-#[proc_macro]
-pub fn __extension_context_host(input: TokenStream) -> TokenStream {
-    finish(
-        engine()
-            .and_then(|engine| context::frontend::expand_host(&engine, "custom_dsl", input.into())),
-    )
-    .into()
-}
 
 struct InlineScope;
 

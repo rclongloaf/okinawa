@@ -1,15 +1,10 @@
+use extension_macros::custom_dsl;
 use extension_widgets::{
     caption,
     panel as show,
 };
-use renamed::{
-    Slots,
-    context,
-};
-
-mod extension_context {
-    pub use extension_macros::__extension_context_host as __otaru_context_host;
-}
+use otaru::prelude::context::context;
+use renamed::Slots;
 
 #[doc(hidden)]
 pub use extension_widgets as __widget_runtime;
@@ -24,21 +19,21 @@ macro_rules! __fixture_split_context {
     (payload { left $left:tt right $right:tt }) => {{
         let group = ::renamed::SlotGroup::new();
         let mut session = group.open();
-        let left = ::renamed::with_context! {
+        let left = ::otaru::prelude::context::with_context! {
             merge { $crate::ExtraSlots: &mut session } {
-                ::renamed::__protocol::render! { plan $left }
+                ::otaru::prelude::protocol::render! { plan $left }
             }
         };
-        let right = ::renamed::with_context! {
+        let right = ::otaru::prelude::context::with_context! {
             merge { $crate::Locale: "fr-CA" } {
-                ::renamed::__protocol::render! { plan $right }
+                ::otaru::prelude::protocol::render! { plan $right }
             }
         };
         (left, right)
     }};
 }
 
-#[context(support = ::renamed::__context_support, facade = crate::extension_context, Slots)]
+#[context(Slots)]
 pub fn app(offset: u32) -> u32 {
     custom_dsl! {
         restartable {
@@ -167,7 +162,7 @@ mod tests {
 #[macro_export]
 macro_rules! __fixture_inline_scope {
     (payload { $plan:tt }) => {
-        ::renamed::__protocol::render! { plan $plan }
+        ::otaru::prelude::protocol::render! { plan $plan }
     };
 }
 
@@ -190,7 +185,7 @@ pub use extension_widgets::{
 };
 
 #[cfg(test)]
-#[context(support = ::renamed::__context_support, facade = crate::extension_context, Slots + ExtraSlots + Locale)]
+#[context(Slots + ExtraSlots + Locale)]
 fn traced_branches(traced: bool, events: &mut Vec<u8>) -> u32 {
     use extension_widgets::{
         extra_row,

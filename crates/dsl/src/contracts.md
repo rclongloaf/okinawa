@@ -12,7 +12,8 @@ fn omitted(value: u32, providers: &ProviderMap, slots: &mut SlotGroupSession) ->
 The key policy must be explicit:
 
 ```compile_fail
-use okinawa_dsl::{Composable, context};
+use okinawa_dsl::{Composable, compose};
+use otaru::prelude::context::context;
 #[context(Composable)]
 fn unspecified(value: u32) -> std::rc::Rc<u32> {
     compose! { remember { std::rc::Rc::new(value) } }
@@ -22,7 +23,8 @@ fn unspecified(value: u32) -> std::rc::Rc<u32> {
 Explicit scope inputs also reject hidden captures:
 
 ```compile_fail,E0308
-use okinawa_dsl::{Composable, context};
+use okinawa_dsl::{Composable, compose};
+use otaru::prelude::context::context;
 #[context(Composable)]
 fn omitted(value: u32) -> u32 {
     compose! { restartable () { value } }
@@ -32,7 +34,8 @@ fn omitted(value: u32) -> u32 {
 A borrowed value cannot escape into the retained scope input:
 
 ```compile_fail,E0521
-use okinawa_dsl::{Composable, context};
+use okinawa_dsl::{Composable, compose};
+use otaru::prelude::context::context;
 #[context(Composable)]
 fn borrowed(value: &str) -> usize {
     compose! { restartable { value.len() } }
@@ -42,40 +45,38 @@ fn borrowed(value: &str) -> usize {
 Unknown macros require an explicit capture/input form:
 
 ```compile_fail
-use okinawa_dsl::{Composable, context};
+use okinawa_dsl::{Composable, compose};
+use otaru::prelude::context::context;
 #[context(Composable)]
 fn opaque(value: u32) -> String {
     compose! { restartable { format!("{value}") } }
 }
 ```
 
-A `compose!` block can use the DSL in its branches. An inner `compose!` is a compile error.
+A nested `compose!` block expands on its own and inherits the context and visible Rust locals at its call site.
 
-```compile_fail
-use okinawa_dsl::{Slots, context};
+```
+use okinawa_dsl::{SlotGroup, Slots, compose};
+use otaru::prelude::context::context;
 #[context(Slots)]
-fn nested(enabled: bool) -> u32 {
+fn nested(value: u32) -> u32 {
     compose! {
-        if enabled {
-            compose! { remember [] { 1_u32 } }
-        } else {
-            compose! { remember [] { 2_u32 } }
-        }
+        let next = value + 1;
+        compose! { remember all { next } }
     }
 }
-```
 
-A standalone DSL block follows the same rule.
-
-```compile_fail
-use okinawa_dsl::compose;
-let _ = compose!(context {}, { ::okinawa_dsl::compose! { 42 } });
+let group = SlotGroup::new();
+assert_eq!(group.enter(|slots| nested(1, slots)), 2);
+assert_eq!(group.enter(|slots| nested(2, slots)), 3);
+assert_eq!(compose!(context {}, { ::okinawa_dsl::compose! { 42 } }), 42);
 ```
 
 Automatic inputs cannot silently redirect mutations to cloned locals:
 
 ```compile_fail
-use okinawa_dsl::{Composable, context};
+use okinawa_dsl::{Composable, compose};
+use otaru::prelude::context::context;
 #[context(Composable)]
 fn mutation(mut value: u32) {
     compose! { restartable { value += 1; } }
@@ -85,7 +86,8 @@ fn mutation(mut value: u32) {
 Unkeyed composition loops are rejected:
 
 ```compile_fail
-use okinawa_dsl::{Composable, context};
+use okinawa_dsl::{Composable, compose};
+use otaru::prelude::context::context;
 #[context(Composable)]
 fn unkeyed(values: Vec<u32>) {
     compose! {
@@ -99,7 +101,8 @@ fn unkeyed(values: Vec<u32>) {
 Control transfers across generated callbacks are rejected:
 
 ```compile_fail
-use okinawa_dsl::{Composable, context};
+use okinawa_dsl::{Composable, compose};
+use otaru::prelude::context::context;
 #[context(Composable)]
 fn early() -> u32 {
     compose! { restartable { return 1; } }
@@ -130,7 +133,8 @@ Discarding a node handle triggers `unused_must_use`:
 
 ```compile_fail
 #![deny(unused_must_use)]
-use okinawa_dsl::{Composable, context};
+use okinawa_dsl::{Composable, compose};
+use otaru::prelude::context::context;
 use okinawa_node_tls::ScopedNode;
 use okinawa_rc_state_tls::RcStateChannel;
 
@@ -151,7 +155,8 @@ An ordinary loop needs a key when its body calls a composable using the
 current slot session:
 
 ```compile_fail
-use okinawa_dsl::{Slots, context};
+use okinawa_dsl::{Slots, compose};
+use otaru::prelude::context::context;
 
 #[context(Slots)]
 fn item() {

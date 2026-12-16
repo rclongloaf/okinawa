@@ -52,10 +52,16 @@ macro_rules! __okinawa_remember_plugin {
             },
         )
     };
-    (payload { slots $slots:tt all $keys:tt contexts $contexts:tt body $body:tt }) => {
+    (payload { slots $slots:tt all $plan:tt contexts $contexts:tt body $body:tt }) => {
+        $crate::__context::capture_locals! {
+            plan $plan then [$crate::__okinawa_remember_plugin]
+            state { slots $slots contexts $contexts body $body }
+        }
+    };
+    (@local_captures [$($key:ident)*] state { slots $slots:tt contexts $contexts:tt body $body:tt }) => {
         $crate::__context_dsl::__otaru_capture_context! {
             captures $contexts then [$crate::__okinawa_remember_plugin]
-            state { slots $slots keys $keys body $body }
+            state { slots $slots keys [$($key),*] body $body }
         }
     };
     (@captured { slots $slots:tt keys [$($capture:ident),*] body $body:tt }
@@ -67,7 +73,11 @@ macro_rules! __okinawa_remember_plugin {
                 $(#[allow(unused_mut)] let mut $name = $crate::__context::__otaru_restore($witness, &$name);)*
                 $crate::__context::with_context! {
                     @bindings new [$(($key [$name] {$witness}))*]
-                    body { $crate::__protocol::render! { plan $body } }
+                    body {
+                        $crate::__context::__otaru_with_visible_locals! {
+                            [$] locals [$($capture)*] body { $crate::__protocol::render! { plan $body } }
+                        }
+                    }
                 }
             }
         )

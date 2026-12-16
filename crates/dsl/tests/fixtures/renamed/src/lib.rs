@@ -1,6 +1,7 @@
+use otaru::prelude::context::context;
 use renamed::{
     Composable,
-    context,
+    compose,
 };
 
 #[context(Composable)]

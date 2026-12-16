@@ -80,11 +80,11 @@ okinawa-tracked-slots = { path = "crates/tracked-slots", version = "0.2.0" }
 okinawa-tracked-slots-tls = { path = "crates/tracked-slots-tls", version = "0.2.0" }
 okinawa-tree = { path = "crates/tree", version = "0.2.0" }
 okinawa-tree-compose = { path = "crates/tree-compose", version = "0.2.0" }
-otaru = { version = "0.5.0", default-features = false }
-otaru-context = { version = "0.5.0", default-features = false }
-otaru-context-dsl = "0.5.0"
-otaru-engine = "0.5.0"
-otaru-protocol = "0.5.0"
+otaru = { version = "0.6.0", default-features = false }
+otaru-context = { version = "0.6.0", default-features = false }
+otaru-context-dsl = "0.6.0"
+otaru-engine = "0.6.0"
+otaru-protocol = "0.6.0"
 rpds = "1.2.1"
 slotmap = "1"
 typed-tls = "1.1.0"

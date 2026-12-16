@@ -8,3 +8,4 @@ publish = false
 extension-keys = { path = "../keys" }
 framework = { package = "okinawa-dsl", path = "../../../.." }
 extension-macros = { path = "../macros" }
+otaru = { version = "0.6.0", default-features = false, features = ["support"] }

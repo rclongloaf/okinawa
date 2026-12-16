@@ -20,6 +20,4 @@ otaru-context = { workspace = true, features = ["key-macros"] }
 otaru-engine = { workspace = true }
 otaru-context-dsl = { workspace = true, features = ["compiler"] }
 okinawa-dsl-standard = { workspace = true }
-proc-macro2 = "1"
-quote = "1"
 syn = "3"

@@ -8,10 +8,10 @@ publish = false
 proc-macro = true
 
 [dependencies]
-otaru-context = { version = "0.5.0", default-features = false, features = ["key-macros"] }
+otaru-context = { version = "0.6.0", default-features = false, features = ["key-macros"] }
 extension-keys = { path = "../keys" }
 okinawa-dsl-standard = { path = "../../../../../dsl-standard" }
 okinawa-slots-dsl = { path = "../../../../../slots-dsl", features = ["compiler"] }
-otaru = { version = "0.5.0", default-features = false, features = ["compiler"] }
+otaru = { version = "0.6.0", default-features = false, features = ["compiler"] }
 quote = "1"
 syn = { version = "3", features = ["full"] }

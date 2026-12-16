@@ -9,12 +9,19 @@
 
 Okinawa is a general-purpose library for declarative programming in Rust. You describe how to get the result you want, and Okinawa works out what to update when the data changes. Use it to build user interfaces, compose 3D scenes, manage async tasks, or put together data processing pipelines.
 
-Add the `okinawa` crate with `cargo add okinawa --git https://github.com/rclongloaf/okinawa`. Its `okinawa::prelude` module brings the standard macros, state, slots, and recomposers into scope. Okinawa requires Rust 1.95 or newer.
+Add Okinawa for composition and Otaru for the Rust context attribute. Okinawa requires Rust 1.95 or newer.
 
-The prelude also includes `Composable`, the standard context set with `Providers` and `Slots`.
+```toml
+[dependencies]
+okinawa = { git = "https://github.com/rclongloaf/okinawa" }
+otaru = { version = "0.6", default-features = false, features = ["support"] }
+```
+
+The Okinawa prelude includes `compose!`, state and recomposition types, and `Composable`, the context set with `Providers` and `Slots`.
 
 ```rust
 use okinawa::prelude::*;
+use otaru::prelude::context::context;
 
 #[context(Composable)]
 fn sum_lists(a: ScopedRcState<Vec<u32>, DefaultChannel>, b: ScopedRcState<Vec<u32>, DefaultChannel>) -> u32 {
@@ -122,6 +129,8 @@ Keys tell `remember` which changes require it to run the block again.
 - `remember []` keeps one value for as long as that part of the composition exists. This keeps the counter state alive across clicks.
 - `remember [width, height]` recomputes when either dimension changes. Use this for a value that depends on both dimensions.
 - `remember all` picks keys from the variables the block captures and the context values it reads.
+
+In a function with `#[context]`, capture analysis sees parameters and preceding `let` bindings that are visible where you call `compose!`. You can also supply these names explicitly from ordinary Rust. [Standalone blocks and local names](crates/dsl/README.md#functions-and-blocks)
 
 ## State and observation channels
 
@@ -409,6 +418,8 @@ Call either method with `call(Slots)`. The method takes its slots from the surro
 
 ```rust
 use okinawa::prelude::*;
+use otaru::prelude::context::context;
+
 type NumberNode = ScopedNode<u32, DefaultChannel>;
 
 #[context(Slots)]
@@ -425,7 +436,7 @@ fn scaled_total(source: &NumberNode, factor: u32) -> u32 {
 
 The separate `restartable` scope reads the output states as `sum()` consumes `iter()`. Each leaf value goes directly into the sum, and changes to those states schedule the scope to run again. With source values `[7, 7]` and a factor of `2`, the total is `28`. Changing the first leaf to `8` gives `30`. Emptying that leaf gives `14`. Pass changing values such as `factor` through `input`, since each call site keeps its first closure while the root key stays the same.
 
-In ordinary Rust, use `call!(Slots, source.map_leaves(...))` and `ctx!(Slots, …)`. To use another tree format, implement `ReactiveTreeNode` for its input handles and `ReactiveTreeOutput` for its output handles. [Recomposition example](crates/okinawa/tests/tree.rs) · [Custom backend example](crates/tree-compose/tests/backend.rs)
+In ordinary Rust, import `call!` and `ctx!` from `otaru::prelude::context` and write `call!(Slots, source.map_leaves(...))` and `ctx!(Slots, …)`. To use another tree format, implement `ReactiveTreeNode` for its input handles and `ReactiveTreeOutput` for its output handles. [Recomposition example](crates/okinawa/tests/tree.rs) · [Custom backend example](crates/tree-compose/tests/backend.rs)
 
 ## Resource lifecycles with `lifecycle`
 
@@ -712,6 +723,8 @@ fn greeting() -> &'static str {
 To use a different locale in one part of the program, derive a child map and apply it with `with_context`. `ctx_args!` adds `Providers` to the closure’s parameter type. The caller gives the closure the same schema with `ctx(Providers)`, and `call(Providers) body()` supplies the map active at that point.
 
 ```rust
+use otaru::prelude::context::ctx_args;
+
 #[context(Providers)]
 fn with_locale(
     locale: &'static str,
@@ -745,6 +758,8 @@ A scope compares its saved context arguments individually. The provider map take
 ## Syntax extensions with plugins
 
 For a library built on Okinawa, choose the syntax and context that fit its domain. Extend the standard configuration with your own operations and typed context keys, or replace an operation's implementation. A procedural macro crate exports the resulting macros under names you choose. The standard dialect includes `#Key`, `with_context`, `call`, `ctx`, and `with`. Here `PlusOne` adds `plus_one { ... }` to `custom_dsl!`.
+
+Enable Otaru’s `compiler` feature in the procedural macro crate.
 
 ```rust
 use otaru::prelude::{Engine, context_dsl};
@@ -792,12 +807,19 @@ With the ready-to-use recomposer, your application can process pending work afte
 
 Okinawa — универсальная библиотека для декларативного программирования на Rust. Вы описываете, как получить нужный результат, а Okinawa определяет, что обновить при изменении данных. С её помощью можно строить пользовательские интерфейсы и 3D-сцены, управлять асинхронными задачами и выстраивать цепочки обработки данных.
 
-Подключите крейт командой `cargo add okinawa --git https://github.com/rclongloaf/okinawa`. В модуле `okinawa::prelude` собраны стандартные макросы, стейты, слоты и рекомпозеры. Okinawa требует Rust 1.95 или новее.
+Подключите Okinawa для композиции и Otaru для атрибута контекста в Rust. Okinawa требует Rust 1.95 или новее.
 
-В прелюдию также входит `Composable`, стандартный набор контекста из ключей `Providers` и `Slots`.
+```toml
+[dependencies]
+okinawa = { git = "https://github.com/rclongloaf/okinawa" }
+otaru = { version = "0.6", default-features = false, features = ["support"] }
+```
+
+В прелюдии Okinawa доступны `compose!`, типы для стейтов и рекомпозиции и `Composable`, набор контекста из ключей `Providers` и `Slots`.
 
 ```rust
 use okinawa::prelude::*;
+use otaru::prelude::context::context;
 
 #[context(Composable)]
 fn sum_lists(a: ScopedRcState<Vec<u32>, DefaultChannel>, b: ScopedRcState<Vec<u32>, DefaultChannel>) -> u32 {
@@ -905,6 +927,8 @@ fn counter_button() -> Button {
 - `remember []` хранит одно значение всё время, пока существует эта часть композиции. Поэтому между кликами сохраняется тот же стейт счётчика.
 - `remember [width, height]` заново вычисляет значение при изменении ширины или высоты. Так можно кэшировать вычисление, зависящее от обоих размеров.
 - `remember all` сам подбирает ключи из переменных, которые захватывает блок, и значений контекста, которые он читает.
+
+В функции с `#[context]` анализ захватов видит параметры и предыдущие привязки `let`, доступные в месте вызова `compose!`. В обычном Rust видимые имена можно указать явно. [Самостоятельные блоки и локальные переменные](crates/dsl/README.md#functions-and-blocks)
 
 ## Стейты и каналы наблюдения
 
@@ -1192,6 +1216,8 @@ fn number_or_zero(text: &'static str) -> ScopedNode<u32, DefaultChannel> {
 
 ```rust
 use okinawa::prelude::*;
+use otaru::prelude::context::context;
+
 type NumberNode = ScopedNode<u32, DefaultChannel>;
 
 #[context(Slots)]
@@ -1208,7 +1234,7 @@ fn scaled_total(source: &NumberNode, factor: u32) -> u32 {
 
 Отдельный скоуп `restartable` читает стейты выходных нод, пока `sum()` обходит их через `iter()`. Значения листьев сразу поступают в сумму, а изменения прочитанных стейтов запускают пересчёт скоупа. Со значениями `[7, 7]` и множителем `2` сумма равна `28`. Если первый лист изменится на `8`, получится `30`. Если первый лист станет пустым, сумма уменьшится до `14`. Изменяемые данные, как `factor`, передавайте через `input`. Позиция вызова сохраняет первую лямбду, пока ключ корня остаётся прежним.
 
-В обычном Rust используйте `call!(Slots, source.map_leaves(...))` и `ctx!(Slots, …)`. Для своего формата дерева реализуйте `ReactiveTreeNode` для входных нод и `ReactiveTreeOutput` для выходных. [Пример рекомпозиции](crates/okinawa/tests/tree.rs) · [Пример своего дерева](crates/tree-compose/tests/backend.rs)
+В обычном Rust импортируйте `call!` и `ctx!` из `otaru::prelude::context` и пишите `call!(Slots, source.map_leaves(...))` и `ctx!(Slots, …)`. Для своего формата дерева реализуйте `ReactiveTreeNode` для входных нод и `ReactiveTreeOutput` для выходных. [Пример рекомпозиции](crates/okinawa/tests/tree.rs) · [Пример своего дерева](crates/tree-compose/tests/backend.rs)
 
 ## Жизненный цикл ресурсов с `lifecycle`
 
@@ -1495,6 +1521,8 @@ fn greeting() -> &'static str {
 Для локальной смены языка можно переопределить провайдеры внутри блока через `with_context`. Макрос `ctx_args!` добавляет `Providers` к типу параметра-лямбды. Вызывающий код задаёт лямбде ту же схему через `ctx(Providers)`, а `call(Providers) body()` передаёт карту, которая действует в точке вызова.
 
 ```rust
+use otaru::prelude::context::ctx_args;
+
 #[context(Providers)]
 fn with_locale(
     locale: &'static str,
@@ -1528,6 +1556,8 @@ fn greetings() -> (&'static str, &'static str) {
 ## Расширение синтаксиса плагинами
 
 Если вы строите свою библиотеку поверх Okinawa, можно подобрать синтаксис и контекст под её задачи. Дополните стандартную конфигурацию своими операциями и типизированными ключами контекста или замените реализацию операции. Крейт процедурных макросов экспортирует получившиеся макросы под выбранными вами именами. В стандартную конфигурацию входят `#Key`, `with_context`, `call`, `ctx` и `with`. Здесь плагин `PlusOne` добавляет `plus_one { ... }` в `custom_dsl!`.
+
+В крейте процедурных макросов включите фичу `compiler` у Otaru.
 
 ```rust
 use otaru::prelude::{Engine, context_dsl};

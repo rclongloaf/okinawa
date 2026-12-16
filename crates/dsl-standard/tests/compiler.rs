@@ -17,8 +17,7 @@ fn block(tokens: TokenStream) -> syn::Result<ParsedBlock> {
 
 fn lower(tokens: TokenStream, visible: Vec<Ident>) -> syn::Result<TokenStream> {
     let engine = standard(parse_quote!(::okinawa_dsl))?;
-    let body = engine.parse_block(tokens)?;
-    engine.plan_block(body, visible).map(|plan| quote!(#plan))
+    context::frontend::expand_block(&engine, quote!(locals [#(#visible),*], { #tokens }))
 }
 
 fn visible(names: &[&str]) -> HashSet<String> {
@@ -201,19 +200,16 @@ fn pure_control_flow_does_not_introduce_callback_boundaries() {
 }
 
 #[test]
-fn profiling_hook_is_opt_in_for_functions_and_scopes() {
+fn scope_profiling_hook_is_opt_in() {
     let mut engine = standard(parse_quote!(::okinawa_dsl)).unwrap();
-    let function = quote! {
-        support [::okinawa_dsl] name [sample] visible []
-        body { view! { restartable { 1 } } }
-    };
-    let unprofiled = context::frontend::expand_host(&engine, "view", function.clone())
+    let body = quote! { (restartable { 1 }, cached { 2 }) };
+    let unprofiled = context::frontend::expand_block(&engine, body.clone())
         .unwrap()
         .to_string();
     assert!(!unprofiled.contains("profile"));
 
     engine.set_profile_hook(parse_quote!(crate::record_span));
-    let profiled = context::frontend::expand_host(&engine, "view", function)
+    let profiled = context::frontend::expand_block(&engine, body)
         .unwrap()
         .to_string();
     assert_eq!(profiled.matches("record_span").count(), 2);

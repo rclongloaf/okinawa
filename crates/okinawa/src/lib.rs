@@ -2,25 +2,12 @@
 #![forbid(unsafe_code)]
 
 pub use okinawa_dsl::*;
-#[doc(hidden)]
-pub use okinawa_dsl_macros::__library_context_host as __otaru_context_host;
-pub use okinawa_dsl_macros::{
-    __library_compose as compose,
-    __library_context as context,
-};
+pub use okinawa_dsl_macros::__library_compose as compose;
 pub use prelude::*;
 
 /// Standard composition macros, state, recomposers, and the traits used by their APIs.
 pub mod prelude {
-    pub use crate::{
-        call,
-        compose,
-        context,
-        ctx,
-        ctx_args,
-        ctx_trait,
-        val,
-    };
+    pub use crate::compose;
     pub use okinawa_arc_state::{
         ArcState,
         ArcStateEvent,

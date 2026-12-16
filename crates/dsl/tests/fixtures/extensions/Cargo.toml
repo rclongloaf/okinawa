@@ -12,6 +12,7 @@ resolver = "3"
 renamed = { package = "okinawa-dsl", path = "../../.." }
 extension-macros = { path = "macros" }
 extension-widgets = { path = "widgets" }
+otaru = { version = "0.6.0", default-features = false, features = ["support"] }
 
 [dev-dependencies]
 okinawa-rc-recomposer = { path = "../../../../rc-recomposer" }

@@ -5,9 +5,6 @@ use okinawa_dsl::{
     Providers,
     Slots,
     compose,
-    context,
-    ctx_args,
-    ctx_trait,
 };
 use okinawa_provider::{
     ProviderKey,
@@ -24,6 +21,11 @@ use okinawa_rc_state_tls::{
 };
 use okinawa_tracked_slots::TrackedSlotGroup;
 use okinawa_tracked_slots_tls::TrackedSlotGroupExt;
+use otaru::prelude::context::{
+    context,
+    ctx_args,
+    ctx_trait,
+};
 use typed_tls::typed_tls;
 
 struct Number;
@@ -41,6 +43,7 @@ mod widgets {
         Number,
         Providers,
         Slots,
+        compose,
         context,
         ctx_args,
     };

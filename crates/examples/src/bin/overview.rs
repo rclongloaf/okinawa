@@ -11,8 +11,7 @@ use okinawa_dsl::{
     ProviderMap,
     Providers,
     SlotGroup,
-    context,
-    ctx_args,
+    compose,
 };
 use okinawa_lifecycle::LifecycleObserver;
 use okinawa_node_tls::ScopedNode;
@@ -26,6 +25,10 @@ use okinawa_rc_state_tls_default::DefaultChannel;
 use okinawa_rc_state_tls_relay_slotmap::RcStateEventRelay;
 use okinawa_tracked_slots::TrackedSlotGroup;
 use okinawa_tracked_slots_tls::TrackedSlotGroupExt;
+use otaru::prelude::context::{
+    context,
+    ctx_args,
+};
 use slotmap::{
     DefaultKey,
     SlotMap,

@@ -78,42 +78,25 @@ pub fn standard(facade: Path) -> Result<Engine> {
 
 /// Find the standard facade under either the full library or the DSL package.
 pub fn standard_for_caller() -> Result<Engine> {
-    standard_from_facades(facades_for_caller()?)
+    standard(resolve_facade("okinawa-dsl", "okinawa")?)
 }
 
 /// Prefer the full facade for the macro entry points exported by `okinawa`.
 #[doc(hidden)]
 pub fn standard_for_library_caller() -> Result<Engine> {
-    standard_from_facades(facades_for_library_caller()?)
+    standard(resolve_facade("okinawa", "okinawa-dsl")?)
 }
 
-#[doc(hidden)]
-pub fn facades_for_caller() -> Result<(Path, Option<Path>)> {
-    resolve_facades("okinawa-dsl", "okinawa")
-}
-
-#[doc(hidden)]
-pub fn facades_for_library_caller() -> Result<(Path, Option<Path>)> {
-    resolve_facades("okinawa", "okinawa-dsl")
-}
-
-fn standard_from_facades((facade, alias): (Path, Option<Path>)) -> Result<Engine> {
-    let mut engine = standard(facade)?;
-    if let Some(alias) = alias {
-        context::compiler::add_block_macro_facade(&mut engine, alias);
+fn resolve_facade(primary: &str, secondary: &str) -> Result<Path> {
+    if let Some(facade) = caller_facade(primary)? {
+        return Ok(facade);
     }
-    Ok(engine)
-}
-
-fn resolve_facades(primary: &str, secondary: &str) -> Result<(Path, Option<Path>)> {
-    match (caller_facade(primary)?, caller_facade(secondary)?) {
-        (Some(facade), alias) => Ok((facade, alias)),
-        (None, Some(facade)) => Ok((facade, None)),
-        (None, None) => Err(Error::new(
+    caller_facade(secondary)?.ok_or_else(|| {
+        Error::new(
             proc_macro2::Span::call_site(),
             "add a dependency on okinawa or okinawa-dsl to use the standard DSL",
-        )),
-    }
+        )
+    })
 }
 
 fn caller_facade(package: &str) -> Result<Option<Path>> {

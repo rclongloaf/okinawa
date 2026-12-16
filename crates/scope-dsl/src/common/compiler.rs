@@ -4,6 +4,7 @@ use otaru_context_dsl::compiler::{
     ContextKeyRef,
     capture_plan,
     facade_path,
+    local_capture_plan,
 };
 use std::collections::HashSet;
 
@@ -139,7 +140,7 @@ pub fn lower_boundary(
 ) -> Result<Expr> {
     let Boundary { body, inputs } = operation;
     let inherit_bindings = inputs.is_none();
-    let (captures, values) = if let Some(inputs) = inputs {
+    let (captures, plan) = if let Some(inputs) = inputs {
         let mut seen = HashSet::new();
         let mut captures = Vec::new();
         let mut values = Vec::new();
@@ -150,21 +151,15 @@ pub fn lower_boundary(
             captures.push(name);
             values.push(cx.expression_plan(value)?);
         }
-        (captures, values)
+        let plan = quote!(explicit [#([#captures] #values)*]);
+        (captures, plan)
     } else {
-        let analysis = cx.captures(&body).require_complete()?;
-        if let Some((name, _)) = analysis.writes.first() {
-            return Err(Error::new(
-                name.span(),
-                "cannot mutate an outer binding from a recomposable scope",
-            ));
-        }
-        let values = analysis
-            .bindings
-            .iter()
-            .map(|name| otaru_engine::Plan::raw(quote!(::core::clone::Clone::clone(&#name))))
-            .collect();
-        (analysis.bindings, values)
+        let plan = local_capture_plan(
+            cx,
+            &body,
+            "cannot mutate an outer binding from a recomposable scope",
+        )?;
+        (plan.known().to_vec(), quote!(inferred #plan))
     };
     let span = body.span();
     cx.check_boundary(&body)?;
@@ -182,7 +177,7 @@ pub fn lower_boundary(
         emitter,
         quote! {
             slots [#lookup] child [#child] binding #binding
-            run [#runner] captures [#([#captures] #values)*] entry { #entry } contexts #contexts body #body
+            run [#runner] captures [#plan] entry { #entry } contexts #contexts body #body
         },
     )
 }

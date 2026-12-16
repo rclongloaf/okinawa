@@ -24,6 +24,7 @@ okinawa-slots-dsl = { workspace = true, features = ["support"] }
 tracing = { version = "0.1", optional = true, default-features = false, features = ["std"] }
 
 [dev-dependencies]
+otaru = { workspace = true, features = ["support"] }
 okinawa-rc-state-tls = { workspace = true }
 okinawa-provider = { workspace = true }
 okinawa-node-tls = { workspace = true }

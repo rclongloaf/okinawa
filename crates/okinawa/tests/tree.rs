@@ -1,6 +1,11 @@
 use okinawa::prelude::*;
-use okinawa::with_context;
 use okinawa_lifecycle_tls::LifecycleObserverSlotGroupExt;
+use otaru::prelude::context::{
+    call,
+    ctx,
+    val,
+    with_context,
+};
 use std::{
     cell::{
         Cell,

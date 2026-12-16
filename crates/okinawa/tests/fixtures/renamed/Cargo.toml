@@ -11,4 +11,5 @@ profiling = ["framework/profiling"]
 
 [dependencies]
 framework = { package = "okinawa", path = "../../.." }
-legacy = { package = "okinawa-dsl", path = "../../../../dsl", optional = true }
+dialect = { package = "okinawa-dsl", path = "../../../../dsl", optional = true }
+otaru = { version = "0.6.0", default-features = false, features = ["support"] }

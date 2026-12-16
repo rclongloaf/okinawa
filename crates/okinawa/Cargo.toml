@@ -36,3 +36,4 @@ typed-tls = { workspace = true }
 
 [dev-dependencies]
 okinawa-lifecycle-tls = { workspace = true }
+otaru = { workspace = true, features = ["support"] }
