@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Upgrade to Otaru 0.6.0. Expand each `compose!` call independently and infer captures from the Rust locals visible at the call site.
 - Import `#[context]` and other Rust context macros directly from Otaru. The Okinawa profiling feature instruments DSL scopes. To instrument a contextual function, pass a guard factory through Otaru’s `profile` option.
