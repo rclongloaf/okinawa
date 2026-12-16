@@ -200,22 +200,6 @@ fn pure_control_flow_does_not_introduce_callback_boundaries() {
 }
 
 #[test]
-fn scope_profiling_hook_is_opt_in() {
-    let mut engine = standard(parse_quote!(::okinawa_dsl)).unwrap();
-    let body = quote! { (restartable { 1 }, cached { 2 }) };
-    let unprofiled = context::frontend::expand_block(&engine, body.clone())
-        .unwrap()
-        .to_string();
-    assert!(!unprofiled.contains("profile"));
-
-    engine.set_profile_hook(parse_quote!(crate::record_span));
-    let profiled = context::frontend::expand_block(&engine, body)
-        .unwrap()
-        .to_string();
-    assert_eq!(profiled.matches("record_span").count(), 2);
-}
-
-#[test]
 fn block_forms_allow_match_arms_without_trailing_commas() {
     let body = quote! {
         match value {

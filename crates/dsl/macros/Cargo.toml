@@ -11,13 +11,9 @@ description = "Procedural macro entry points for the Okinawa DSL"
 [lib]
 proc-macro = true
 
-[features]
-profiling = []
-
 [dependencies]
 okinawa-dsl-keys = { workspace = true }
 otaru-context = { workspace = true, features = ["key-macros"] }
 otaru-engine = { workspace = true }
 otaru-context-dsl = { workspace = true, features = ["compiler"] }
 okinawa-dsl-standard = { workspace = true }
-syn = "3"

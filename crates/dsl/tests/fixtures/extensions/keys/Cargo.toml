@@ -5,5 +5,5 @@ edition = "2024"
 publish = false
 
 [dependencies]
-otaru-context = { version = "0.6.0", features = ["support"] }
+otaru-context = { version = "0.7.0", features = ["support"] }
 okinawa-slots = { path = "../../../../../slots" }

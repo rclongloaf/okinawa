@@ -5,7 +5,7 @@ Okinawa is a general-purpose declarative Rust library. Describe how to produce a
 ```toml
 [dependencies]
 okinawa = { git = "https://github.com/rclongloaf/okinawa" }
-otaru = { version = "0.6", default-features = false, features = ["support"] }
+otaru = { version = "0.7", default-features = false, features = ["support"] }
 ```
 
 Okinawa provides `Composable`, the context set with `Providers` and `Slots`. Otaru provides the `#[context]` attribute that adds those keys to a function.
@@ -34,7 +34,7 @@ ResultRecomposer::<DefaultChannel, _>::start_with_observation(
 );
 ```
 
-The prelude brings in `compose!`, states and channels, recomposers, event relays, provider keys, node handles, slots, and lifecycle observers. Use an event relay to manage multiple recomposers with independent lifetimes. Enable the `profiling` feature for tracing spans around DSL scope execution. To profile a contextual function, pass a guard factory through Otaru’s `#[context(profile = path, Composable)]`.
+The prelude brings in `compose!`, states and channels, recomposers, event relays, provider keys, node handles, slots, and lifecycle observers. Use an event relay to manage multiple recomposers with independent lifetimes.
 
 `ReactiveTreeNodeExt` in the prelude adds `map_leaves` and `compose_leaves` to `ScopedNode` and other `ReactiveTreeNode` implementations. Both use `Slots` to run a separate composition for each leaf. [Tree traversal example](https://github.com/rclongloaf/okinawa#mapping-and-composing-tree-leaves)
 

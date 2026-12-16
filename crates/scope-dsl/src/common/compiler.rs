@@ -16,10 +16,7 @@ use otaru_engine::{
     PrefixPlugin,
     binding_name,
 };
-use quote::{
-    quote,
-    quote_spanned,
-};
+use quote::quote;
 use syn::{
     Block,
     Error,
@@ -32,7 +29,6 @@ use syn::{
         Parser,
     },
     parse_quote,
-    spanned::Spanned,
 };
 
 pub(crate) struct ScopeBoundary {
@@ -161,7 +157,6 @@ pub fn lower_boundary(
         )?;
         (plan.known().to_vec(), quote!(inferred #plan))
     };
-    let span = body.span();
     cx.check_boundary(&body)?;
     let facade = facade_path(cx.engine())?;
     let slots = ContextKeyRef::of::<Slots>(parse_quote!(#facade::Slots));
@@ -170,14 +165,11 @@ pub fn lower_boundary(
     let binding = slots.binding(&child);
     let lookup = slots.lookup();
     let body = cx.with_limited_names(&captures, inherit_bindings, |cx| lower_body(cx, body))?;
-    let entry = cx.profile_entry(
-        quote_spanned!(span=> concat!("scope ", file!(), ":", line!(), ":", column!())),
-    );
     cx.emit(
         emitter,
         quote! {
             slots [#lookup] child [#child] binding #binding
-            run [#runner] captures [#plan] entry { #entry } contexts #contexts body #body
+            run [#runner] captures [#plan] contexts #contexts body #body
         },
     )
 }

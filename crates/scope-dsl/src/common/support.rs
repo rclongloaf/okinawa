@@ -12,16 +12,16 @@ pub use otaru_protocol as __protocol;
 macro_rules! __okinawa_scope_boundary {
     (payload {
         slots $lookup:tt child $child:tt binding $binding:tt
-        run $run:tt captures [inferred $plan:tt] entry $entry:tt contexts $contexts:tt body $body:tt
+        run $run:tt captures [inferred $plan:tt] contexts $contexts:tt body $body:tt
     }) => {
         $crate::__context::capture_locals! {
             plan $plan then [$crate::__okinawa_scope_boundary]
-            state { slots $lookup child $child binding $binding run $run entry $entry contexts $contexts body $body }
+            state { slots $lookup child $child binding $binding run $run contexts $contexts body $body }
         }
     };
     (@local_captures [$($capture:ident)*] state {
         slots $lookup:tt child $child:tt binding $binding:tt
-        run $run:tt entry $entry:tt contexts $contexts:tt body $body:tt
+        run $run:tt contexts $contexts:tt body $body:tt
     }) => {
         $crate::__context_dsl::__otaru_capture_context! {
             captures $contexts then [$crate::__okinawa_scope_boundary]
@@ -29,23 +29,23 @@ macro_rules! __okinawa_scope_boundary {
                 slots $lookup child $child binding $binding run $run
                 captures [$(
                     [$capture] [raw { ::core::clone::Clone::clone(&$capture) }]
-                )*] entry $entry body $body
+                )*] body $body
             }
         }
     };
     (payload {
         slots $lookup:tt child $child:tt binding $binding:tt
-        run $run:tt captures [explicit [$($captures:tt)*]] entry $entry:tt contexts $contexts:tt body $body:tt
+        run $run:tt captures [explicit [$($captures:tt)*]] contexts $contexts:tt body $body:tt
     }) => {
         $crate::__context_dsl::__otaru_capture_context! {
             captures $contexts then [$crate::__okinawa_scope_boundary]
-            state { slots $lookup child $child binding $binding run $run captures [$($captures)*] entry $entry body $body }
+            state { slots $lookup child $child binding $binding run $run captures [$($captures)*] body $body }
         }
     };
     (@captured {
         slots $lookup:tt child [$child:ident] binding $binding:tt
         run [$($run:tt)+] captures [$( [$capture:ident] $value:tt )*]
-        entry { $($entry:tt)* } body $body:tt
+        body $body:tt
     } [$( ($key:tt [$name:ident] {$witness:ident}) )*]) => {{
         let __input = (
             $($crate::__protocol::render!(plan $value),)*
@@ -55,7 +55,6 @@ macro_rules! __okinawa_scope_boundary {
         $($run)+(__slots, __input, |($($capture,)* $($name,)*), $child| {
             #[allow(unused_mut)]
             let mut $child = $child;
-            $($entry)*
             $(#[allow(unused_mut)] let mut $name = $crate::__context::__otaru_restore($witness, &$name);)*
             $crate::__context::with_context! {
                 @bindings new [$binding $(($key [$name] {$witness}))*]

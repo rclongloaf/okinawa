@@ -1,6 +1,6 @@
 # okinawa-dsl
 
-The ready-to-use Okinawa dialect. Import `compose!`, the standard context keys, and slot types from this crate. For Rust context macros such as `#[context]`, `call!`, and `with_context!`, add `otaru = { version = "0.6", default-features = false, features = ["support"] }` to your dependencies and import them from `otaru::prelude::context`.
+The ready-to-use Okinawa dialect. Import `compose!`, the standard context keys, and slot types from this crate. For Rust context macros such as `#[context]`, `call!`, and `with_context!`, add `otaru = { version = "0.7", default-features = false, features = ["support"] }` to your dependencies and import them from `otaru::prelude::context`.
 
 ## Functions and blocks
 
@@ -36,7 +36,5 @@ assert_eq!(result, 14);
 - `node` groups child nodes, and `node_value` publishes an optional leaf value.
 - `key(item.id) { ... }` inside a loop gives that key its own slot group. Slot-dependent `if` and `match` get branch-local slot groups.
 - `lifecycle` remembers an observer and reports its occurrence on each pass that reaches it.
-
-The optional `profiling` feature adds `tracing` spans around DSL scope execution. Set up a subscriber in the application to collect them. To profile a contextual function, pass a guard factory with `#[context(profile = path, Composable)]` from Otaru.
 
 [Recomposition example](../rc-recomposer/README.md) · [Slot operations](../slots-dsl/README.md) · [Compile-time contracts](src/contracts.md)

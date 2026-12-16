@@ -50,37 +50,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn context_preserves_an_explicit_profile_with_a_renamed_facade() {
-        use std::cell::Cell;
-
-        thread_local! {
-            static ACTIVE: Cell<bool> = const { Cell::new(false) };
-        }
-
-        struct Guard;
-        impl Drop for Guard {
-            fn drop(&mut self) {
-                ACTIVE.set(false);
-            }
-        }
-
-        fn profile(name: &str) -> Guard {
-            assert!(name.ends_with("::profiled"));
-            assert!(!ACTIVE.replace(true));
-            Guard
-        }
-
-        #[context(profile = profile)]
-        fn profiled(value: u32) -> u32 {
-            assert!(ACTIVE.get());
-            compose! { value + 1 }
-        }
-
-        assert_eq!(profiled(7), 8);
-        assert!(!ACTIVE.get());
-    }
-
     #[cfg(feature = "dialect")]
     #[context()]
     fn both_facades_can_embed_blocks() -> u32 {

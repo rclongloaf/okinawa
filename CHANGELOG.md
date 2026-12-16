@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Upgrade to Otaru 0.7.0.
+- Remove the built-in `profiling` feature and its `tracing` dependency from the DSL and recomposer.
+
 ## 0.3.0
 
 - Upgrade to Otaru 0.6.0. Expand each `compose!` call independently and infer captures from the Rust locals visible at the call site.

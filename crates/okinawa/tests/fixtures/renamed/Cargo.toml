@@ -6,10 +6,7 @@ publish = false
 
 [workspace]
 
-[features]
-profiling = ["framework/profiling"]
-
 [dependencies]
 framework = { package = "okinawa", path = "../../.." }
 dialect = { package = "okinawa-dsl", path = "../../../../dsl", optional = true }
-otaru = { version = "0.6.0", default-features = false, features = ["support"] }
+otaru = { version = "0.7.0", default-features = false, features = ["support"] }

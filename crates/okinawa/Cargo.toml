@@ -9,9 +9,6 @@ publish.workspace = true
 description = "General-purpose declarative programming and incremental recomposition for Rust"
 keywords = ["declarative", "reactive", "incremental", "recomposition"]
 
-[features]
-profiling = ["okinawa-dsl/profiling"]
-
 [dependencies]
 okinawa-arc-state = { workspace = true }
 okinawa-arc-state-provider = { workspace = true }

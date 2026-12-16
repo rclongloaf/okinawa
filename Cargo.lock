@@ -112,7 +112,6 @@ dependencies = [
  "otaru-context",
  "otaru-context-dsl",
  "otaru-protocol",
- "tracing",
  "typed-tls",
 ]
 
@@ -134,7 +133,6 @@ dependencies = [
  "otaru-context",
  "otaru-context-dsl",
  "otaru-engine",
- "syn",
 ]
 
 [[package]]
@@ -331,7 +329,6 @@ dependencies = [
  "okinawa-lifecycle-tls",
  "okinawa-scope",
  "okinawa-scope-tls",
- "tracing",
 ]
 
 [[package]]
@@ -441,16 +438,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "once_cell"
-version = "1.21.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
-
-[[package]]
 name = "otaru"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "292acc70880ddc12eeec863073445e9cd28b13b5e72a31cf31951934e948d12a"
+checksum = "e16c9b6b4eb5f099372cee69e4d9d9812ed03e7e3ceae438fd0d94ae92f50b01"
 dependencies = [
  "otaru-closure",
  "otaru-context",
@@ -461,9 +452,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-closure"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5485184468ee06caf7cb6e6da1346f27b332dab452860366a7a6b1d5b218faa7"
+checksum = "b8a4ada02568f7521b0446ebcfbbd4524dcd037f61fa664d23a2536b14c34efe"
 dependencies = [
  "otaru-engine",
  "syn",
@@ -471,9 +462,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-context"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0cae7ae55c930680295705f69f1e826529ac6d34556f5b421de50327b60faf2b"
+checksum = "e0dc44d911792a4cc501c3cc4176fe673f199df29d87c378c305096621001d08"
 dependencies = [
  "otaru-context-macros",
  "otaru-protocol",
@@ -484,9 +475,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-context-dsl"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a0debfc5464c760c60a98e54102c599f37080fffc28c82d474e8b9bb25dd271"
+checksum = "5e32526ed1257115613748029cbd2d9c6dfb5293aca886ccf7312dd7b3eb6093"
 dependencies = [
  "otaru-context",
  "otaru-engine",
@@ -498,9 +489,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-context-macros"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac86779d99011127c7fbb39faed0024624ae3efa315bf8b4e8fbbb432e337f31"
+checksum = "4ec07138ccdede61d91f98af45ffcf28a7a659430d14d0051afe76c6556f3b56"
 dependencies = [
  "otaru-engine",
  "proc-macro2",
@@ -510,9 +501,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-engine"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d1349340926ddb097edbfdd688d0c616948509a21b6dc71e1f37ae24f440f45"
+checksum = "9df2bf4806d85760d5dcecb2a62f54050d6dde0f74893978333b633ad6d9259d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -521,9 +512,9 @@ dependencies = [
 
 [[package]]
 name = "otaru-protocol"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "797ed91d8264371a5e25c7322cc0be0fc201ab18d514d4ebdae9545e837fa5f8"
+checksum = "4cc958bcca956054d0822b9810eb1388fe2a8d4dd7e564d70acfb9b108654820"
 
 [[package]]
 name = "pin-project-lite"
@@ -570,18 +561,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -651,25 +642,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6769c452d71ba30696c6b37770c439a9cc9110f47f7d5cdbeda79840ef5ea31"
 dependencies = [
  "winnow",
-]
-
-[[package]]
-name = "tracing"
-version = "0.1.44"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
-dependencies = [
- "pin-project-lite",
- "tracing-core",
-]
-
-[[package]]
-name = "tracing-core"
-version = "0.1.36"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
-dependencies = [
- "once_cell",
 ]
 
 [[package]]

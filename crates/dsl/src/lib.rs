@@ -19,7 +19,6 @@
 //! blocks use `compose!(context { Slots: slots }, [visible_locals], { ... })`.
 //! A proc-macro crate can register additional syntax through `otaru-engine`.
 //! Declare reusable context schemas with Otaru’s `context_set!`.
-//! The `profiling` feature adds tracing spans to DSL scope execution.
 //!
 //! ```
 //! use okinawa_dsl::{Composable, ProviderMap, SlotGroup, compose};
@@ -75,12 +74,6 @@ pub use okinawa_scope_dsl as __scope_dsl;
 pub use okinawa_slots_dsl as __slots_dsl;
 #[doc(hidden)]
 pub use otaru_context_dsl as __context_dsl;
-
-#[cfg(feature = "profiling")]
-#[doc(hidden)]
-pub fn __okinawa_profile(name: &'static str) -> tracing::span::EnteredSpan {
-    tracing::info_span!("okinawa", name).entered()
-}
 
 #[doc = include_str!("contracts.md")]
 mod contracts {}

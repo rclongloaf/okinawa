@@ -14,7 +14,7 @@ Add Okinawa for composition and Otaru for the Rust context attribute. Okinawa re
 ```toml
 [dependencies]
 okinawa = { git = "https://github.com/rclongloaf/okinawa" }
-otaru = { version = "0.6", default-features = false, features = ["support"] }
+otaru = { version = "0.7", default-features = false, features = ["support"] }
 ```
 
 The Okinawa prelude includes `compose!`, state and recomposition types, and `Composable`, the context set with `Providers` and `Slots`.
@@ -812,7 +812,7 @@ Okinawa — универсальная библиотека для деклар�
 ```toml
 [dependencies]
 okinawa = { git = "https://github.com/rclongloaf/okinawa" }
-otaru = { version = "0.6", default-features = false, features = ["support"] }
+otaru = { version = "0.7", default-features = false, features = ["support"] }
 ```
 
 В прелюдии Okinawa доступны `compose!`, типы для стейтов и рекомпозиции и `Composable`, набор контекста из ключей `Providers` и `Slots`.

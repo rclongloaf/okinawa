@@ -301,9 +301,6 @@ where
     /// this recomposer and propagates without retry.
     pub fn recompose(&self) {
         self.assert_usable();
-        #[cfg(feature = "profiling")]
-        let _profile = tracing::info_span!("okinawa.pending").entered();
-
         self.with_pass(|| {
             loop {
                 let candidate = self.core.borrow().next_pending();
@@ -324,9 +321,6 @@ where
     // Only dispatch after successful reconciliation, outside the graph pass.
     // State context installed by the assembly is still active.
     fn dispatch_lifecycle(&self) {
-        #[cfg(feature = "profiling")]
-        let _profile = tracing::info_span!("okinawa.lifecycle").entered();
-
         self.with_lifecycle_dispatch(|| {
             let mut lifecycle = self.core.borrow_mut().take_lifecycle();
 
