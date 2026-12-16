@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Upgrade to Otaru 0.7.0.
 - Remove the built-in `profiling` feature and its `tracing` dependency from the DSL and recomposer.
